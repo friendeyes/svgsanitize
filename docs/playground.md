@@ -18,6 +18,8 @@ A page on GitHub Pages where a visitor pastes an SVG and sees at once what the l
 - PE2. Typing: the page waits 300 ms after the last change. Only the result of the latest input is shown; one run is in the worker at a time.
 - PE3. A paste or a drop over 2 MiB is refused before it reaches the box, and the box itself holds at most 2 MiB. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
 - PE4. A report of 1 000 rows scrolls inside its own region, and so does a long output.
+- PE7. Long lines stay on one line, in the input box and in the output, and scroll sideways. Wrapping 2 MiB of one word stalled WebKit for seconds: the tests on it took about 7 seconds there, and under 2 without wrapping.
+- PE8. On a phone the report table keeps its words whole and scrolls sideways in its region.
 - PE5. A drawing with no size, or a white one: the preview is a fixed box on a checkerboard, the drawing scaled to fit.
 - PE6. The box always holds text, so the input is always UTF-8. Other encodings cannot be tried here.
 
@@ -75,5 +77,6 @@ In Chromium, Firefox and WebKit:
 - the policy stops an inline script and an outside image;
 - an example opened on its own is served as text;
 - WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
-- nothing spills sideways at 375, 768 and 1 280 pixels, in light and in dark;
+- nothing spills sideways and the table's headings stay on one line at 375, 768 and 1 280 pixels, in light and in dark, with a screenshot kept of each;
+- a megabyte in one word is sanitized and shown, and the page still answers (PE7);
 - the keyboard reaches every control in order, with a visible focus. Not in WebKit, where Tab skips buttons unless a system setting is on.
