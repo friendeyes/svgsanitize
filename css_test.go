@@ -40,6 +40,9 @@ var cascadeCases = []struct {
 	{"comments and CDATA are read through", `<style><![CDATA[/* c */ .a { fill : red ; } ]]></style><rect class="a"/>`, `<rect fill="red"/>`},
 	{"a folded value replaces the attribute where it stood", `<rect fill="blue" width="1" style="fill:red;stroke:#000"/>`, `<rect fill="red" width="1" stroke="#000"/>`},
 	{"property names are read in any case", `<rect style="FILL:red"/>`, `<rect fill="red"/>`},
+	{"var gives its fallback", `<rect style="fill:var(--logo-a,#0B1B20)"/>`, `<rect fill="#0B1B20"/>`},
+	{"var in a rule gives its fallback", `<style>.a{stroke:var( --brand , rgb(0, 143, 138) )}</style><rect class="a"/>`, `<rect stroke="rgb(0, 143, 138)"/>`},
+	{"var in an attribute gives its fallback", `<rect fill="var(--x, var(--y, url('#g')))"/>`, `<rect fill="url(#g)"/>`},
 	{"new attributes come in alphabetical order", `<rect style="stroke-width:2;opacity:.5;fill:red"/>`, `<rect fill="red" opacity=".5" stroke-width="2"/>`},
 }
 
@@ -106,6 +109,18 @@ var unfoldableCases = []struct {
 		`<rect style="--c:red;fill:var(--c)"/>`,
 		`<rect/>`,
 		[]string{"declaration --c: unsupported style", "declaration fill: unsafe value"},
+	},
+	{
+		"the fallback of var is checked like any value",
+		`<style>.a{fill:red}</style><rect class="a" style="fill:var(--x, url(http://evil.example/p.svg#p))"/>`,
+		`<rect fill="red"/>`,
+		[]string{"declaration fill: external reference"},
+	},
+	{
+		"var with an empty fallback is left out",
+		`<style>.a{fill:red}</style><rect class="a" style="fill:var(--x,)"/>`,
+		`<rect fill="red"/>`,
+		[]string{"declaration fill: unsupported style"},
 	},
 	{
 		"a broken declaration does not take the others with it",

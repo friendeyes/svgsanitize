@@ -167,12 +167,16 @@ func (p *parser) open(t xml.StartElement, at position) error {
 	case t.Name.Local == "style":
 		p.openStyle(t.Attr, at)
 		return nil
-	case !allowedElements[t.Name.Local]:
+	case !allowedElements[t.Name.Local] && t.Name.Local != "a":
 		p.document.drop(KindElement, t.Name.Local, ReasonNotAllowed, at)
 		p.skipping = 1
 		return nil
 	}
-	n := &node{name: t.Name.Local, at: at}
+	name := t.Name.Local
+	if name == "a" {
+		name = p.linkStandIn()
+	}
+	n := &node{name: name, at: at}
 	p.classify(n, t.Attr)
 	if isRoot {
 		p.document.root = n
@@ -182,6 +186,14 @@ func (p *parser) open(t xml.StartElement, at position) error {
 	}
 	p.stack = append(p.stack, n)
 	return nil
+}
+
+func (p *parser) linkStandIn() string {
+	switch p.stack[len(p.stack)-1].name {
+	case "text", "tspan", "textPath":
+		return "tspan"
+	}
+	return "g"
 }
 
 func (p *parser) inspect(attrs []xml.Attr) error {

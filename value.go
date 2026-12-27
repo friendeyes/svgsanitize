@@ -15,6 +15,9 @@ func cleanValue(kind valueKind, raw string) (string, Reason, bool) {
 		return cleanReference(raw)
 	case kindSpace:
 		return checked(raw, func(value string) bool { return value == "default" || value == "preserve" })
+	}
+	raw = fallbackOfVariables(raw)
+	switch kind {
 	case kindTransform:
 		return cleanFunctional(raw, transformFunctions, false)
 	case kindColor:
@@ -27,6 +30,21 @@ func cleanValue(kind valueKind, raw string) (string, Reason, bool) {
 		return checked(raw, isFontFamily)
 	}
 	return checked(raw, isPlain)
+}
+
+func fallbackOfVariables(value string) string {
+	for {
+		call := strings.TrimSpace(value)
+		if len(call) < len("var()") || !strings.EqualFold(call[:len("var(")], "var(") || call[len(call)-1] != ')' {
+			return value
+		}
+		arguments := call[len("var(") : len(call)-1]
+		comma := indexOutsideQuotes(arguments, ",", true)
+		if comma < 0 || !strings.HasPrefix(strings.TrimSpace(arguments[:comma]), "--") {
+			return value
+		}
+		value = strings.TrimSpace(arguments[comma+1:])
+	}
 }
 
 func checked(value string, valid func(string) bool) (string, Reason, bool) {

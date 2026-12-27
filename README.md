@@ -55,7 +55,7 @@ output, report, err := sanitizer.Sanitize(upload)
 - **Lists drop, limits refuse.** Something that is not on a list is left out and reported. A document that is over a limit, not well-formed or not SVG is refused whole.
 - **Stable.** Sanitizing the output again returns the same bytes and an empty report.
 
-Left out, with everything inside them: `script`, `foreignObject`, `a`, `image`, `feImage`, every animation element, `metadata`, font elements, and anything outside the SVG namespace. A DOCTYPE that declares entities is refused, not skipped.
+Left out, with everything inside them: `script`, `foreignObject`, `image`, `feImage`, every animation element, `metadata`, font elements, and anything outside the SVG namespace. A link (`a`) loses its address and becomes a plain group, so what it wraps stays in the drawing. `var(--name, fallback)` is read as its fallback. A DOCTYPE that declares entities is refused, not skipped.
 
 The lists are in [`allow.go`](allow.go). The full rules are in [`docs/spec.md`](docs/spec.md).
 
@@ -93,6 +93,7 @@ The benchmarks are in [`bench_test.go`](bench_test.go).
 - It does not keep embedded images, links, animation or fonts. They are left out, not made safe.
 - It does not fold CSS beyond single selectors (`.a`, `#a`, `path`, `*`) and presentation properties. Compound selectors, at-rules, `transform` and blend modes written in CSS are left out and reported.
 - It does not read encodings other than UTF-8.
+- It does not limit what a drawing costs to render. A very large canvas, blur or number of octaves passes, so a server-side renderer still needs its own limits on time and memory.
 - It does not rewrite ids. A page that puts the output inline in its own HTML shares its id space with it. The output is made to be used as an image or handed to a renderer.
 
 ## Licence

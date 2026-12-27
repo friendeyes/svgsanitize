@@ -179,5 +179,10 @@ func samples() []string {
 	for _, c := range unfoldableCases {
 		all = append(all, given(c.body))
 	}
+	for _, attempt := range bypassAttempts {
+		if attempt.err == nil {
+			all = append(all, attempt.document)
+		}
+	}
 	return all
 }

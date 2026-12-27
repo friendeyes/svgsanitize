@@ -152,6 +152,39 @@ func TestKeepsTextOnlyInTextElements(t *testing.T) {
 	}
 }
 
+func TestKeepsWhatALinkWraps(t *testing.T) {
+	cases := []struct {
+		body   string
+		want   string
+		report []string
+	}{
+		{
+			`<a xlink:href="http://evil.example/" target="_blank" transform="translate(1 2)"><rect width="1" height="1"/></a>`,
+			`<g transform="translate(1 2)"><rect width="1" height="1"/></g>`,
+			[]string{"attribute href: not allowed", "attribute target: not allowed"},
+		},
+		{
+			`<text>go <a href="https://example.com/">here <a href="#x">now</a></a></text>`,
+			`<text>go <tspan>here <tspan>now</tspan></tspan></text>`,
+			[]string{"attribute href: not allowed", "attribute href: not allowed"},
+		},
+		{
+			`<a><circle r="1"/></a>`,
+			`<g><circle r="1"/></g>`,
+			[]string{},
+		},
+	}
+	for _, c := range cases {
+		output, report := sanitize(t, given(c.body))
+		if output != plain(c.want) {
+			t.Errorf("%s gave\n%s\nwant\n%s", c.body, output, plain(c.want))
+		}
+		if got := removed(report); !slices.Equal(got, c.report) {
+			t.Errorf("%s reported %q, want %q", c.body, got, c.report)
+		}
+	}
+}
+
 func TestSecondElementWithTheSameIDLosesIt(t *testing.T) {
 	output, report := sanitize(t, given(`<rect id="a" width="1" height="1"/><circle id="a" r="1"/>`))
 	if want := plain(`<rect id="a" width="1" height="1"/><circle r="1"/>`); output != want {

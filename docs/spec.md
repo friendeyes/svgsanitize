@@ -107,7 +107,9 @@ Only elements in the SVG namespace, and only these:
 - paint servers and clipping: `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `marker`;
 - filters: `filter` and the primitives `feBlend`, `feColorMatrix`, `feComponentTransfer`, `feComposite`, `feConvolveMatrix`, `feDiffuseLighting`, `feDisplacementMap`, `feDistantLight`, `feDropShadow`, `feFlood`, `feFuncA`, `feFuncB`, `feFuncG`, `feFuncR`, `feGaussianBlur`, `feMerge`, `feMergeNode`, `feMorphology`, `feOffset`, `fePointLight`, `feSpecularLighting`, `feSpotLight`, `feTile`, `feTurbulence`.
 
-An element that is not on the list is left out with everything inside it. So `script`, `foreignObject`, `a`, `image`, `feImage`, every animation element, `metadata` and the font elements never reach the output.
+An element that is not on the list is left out with everything inside it. So `script`, `foreignObject`, `image`, `feImage`, every animation element, `metadata` and the font elements never reach the output.
+
+`a` is the one element that is rewritten: it is written as `g`, or as `tspan` inside `text`, `tspan` and `textPath`, with the attributes a `g` may keep. What a link wraps is part of the drawing; the link itself is not, and its `href` is left out and reported.
 
 `style` is read, folded and never written.
 
@@ -147,6 +149,7 @@ CSS never reaches the output. What it says is folded into presentation attribute
 - A `style` element whose `type` is not `text/css`, or whose `media` is not `all` or `screen`, is left out whole and reported.
 - A rule is folded when its selector is one class (`.a`), one id (`#a`), one element name (`path`) or `*`. A comma list is read selector by selector.
 - Anything else is left out and reported: compound and descendant selectors, pseudo-classes, attribute selectors, every at-rule (`@import`, `@media`, `@font-face`), custom properties.
+- `var(--name, fallback)` is read as its fallback, in a declaration or in an attribute, and the fallback is then checked like any other value. No custom property is ever defined in the output, so the fallback is what a renderer would draw. `var()` without a fallback is left out.
 - A declaration is folded when its property is a presentation attribute on the list and its value passes the check of that attribute's kind. `transform`, `mix-blend-mode` and other properties that have no presentation attribute, or another syntax as one, are left out and reported.
 - The winner for each property on each element follows the cascade: an important declaration in a `style` attribute, then an important one in a rule, then a `style` attribute, then rules by specificity (id, class, element, `*`) and by order, then the presentation attribute already on the element.
 - A declaration that was left out does not take part. The next one in line wins.
@@ -196,6 +199,8 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - E11. A reference to a missing id is kept.
 - E12. Markup inside a CDATA section of `title` is written as escaped text.
 - E13. `url()` with quotes, spaces or upper case is written as `url(#id)`.
+- E14. A link around shapes becomes a `g`, a link inside text becomes a `tspan`; both keep what they wrap and lose the `href`.
+- E15. `var()` with a fallback gives the fallback, nested or not; without one the value is left out.
 
 ## Failure modes
 
@@ -219,7 +224,8 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 
 - Rendering, rasterizing, minifying, optimising, converting to or from another format, compressed SVG.
 - Embedded images, links, animation, scripts, fonts, `foreignObject`, `metadata`. They are left out, not made safe.
-- External stylesheets, and CSS beyond single selectors and presentation properties.
+- What a drawing costs to render. Values are checked for what they are made of, not for how large they are: a very large canvas, blur, number of octaves or a very small pattern tile passes. A renderer still needs its own limits on time and memory.
+- External stylesheets, and CSS beyond single selectors and presentation properties. Custom properties are not resolved; only the fallback of `var()` is used.
 - Encodings other than UTF-8.
 - Repairing a drawing that is not valid SVG. A value that passes its check may still mean nothing to a renderer.
 - Rewriting ids. They are kept as written, so a page that puts the output inline in its own HTML shares its id space with it. The output is made to be used as an image or handed to a renderer.

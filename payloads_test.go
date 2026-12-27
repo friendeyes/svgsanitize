@@ -129,3 +129,68 @@ func TestRefusesADocumentThatDeclaresEntities(t *testing.T) {
 		})
 	}
 }
+
+const svgNS = `xmlns="http://www.w3.org/2000/svg"`
+
+func only(body string) string {
+	if body == "" {
+		return `<svg ` + svgNS + `/>`
+	}
+	return `<svg ` + svgNS + `>` + body + `</svg>`
+}
+
+var bypassAttempts = []struct {
+	name     string
+	document string
+	want     string
+	err      error
+}{
+	{"xlink prefix bound to a script address", `<svg ` + svgNS + `><g xmlns:xlink="javascript:alert(1)"><use xlink:href="#a"/></g></svg>`, only(`<g><use/></g>`), nil},
+	{"another prefix bound to xlink, outside target", `<svg ` + svgNS + ` xmlns:z="http://www.w3.org/1999/xlink"><use z:href="http://evil.example/a.svg#a"/></svg>`, only(`<use/>`), nil},
+	{"default namespace switched to XHTML mid-tree", `<svg ` + svgNS + `><g xmlns="http://www.w3.org/1999/xhtml"><script>alert(1)</script><img src="x" onerror="alert(1)"/></g></svg>`, only(``), nil},
+	{"script through a prefix bound to SVG", `<svg ` + svgNS + ` xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>`, only(``), nil},
+	{"element name with a leading colon", `<svg ` + svgNS + `><:script>alert(1)</:script></svg>`, only(``), nil},
+	{"handler behind an undeclared prefix", `<svg ` + svgNS + `><rect x:onload="alert(1)" width="1"/></svg>`, only(`<rect width="1"/>`), nil},
+	{"quote breakout in a kept attribute", `<svg ` + svgNS + `><rect aria-label='" onload="alert(1)' width="1"/></svg>`, only(`<rect aria-label="&quot; onload=&quot;alert(1)" width="1"/>`), nil},
+	{"markup in a kept attribute", `<svg ` + svgNS + `><rect aria-label="&lt;/svg&gt;&lt;script&gt;alert(1)&lt;/script&gt;"/></svg>`, only(`<rect aria-label="&lt;/svg&gt;&lt;script&gt;alert(1)&lt;/script&gt;"/>`), nil},
+	{"markup in desc through entities", `<svg ` + svgNS + `><desc>&lt;img src=x onerror=alert(1)&gt;</desc></svg>`, only(`<desc>&lt;img src=x onerror=alert(1)&gt;</desc>`), nil},
+	{"CDATA end inside text", `<svg ` + svgNS + `><title>a]]&gt;&lt;script&gt;</title></svg>`, only(`<title>a]]&gt;&lt;script&gt;</title>`), nil},
+	{"id that tries to close url()", `<svg ` + svgNS + `><rect id="a)url(http://evil.example/" fill="url(#a)url(http://evil.example/)"/></svg>`, only(`<rect/>`), nil},
+	{"url split from its parenthesis", `<svg ` + svgNS + `><rect fill="uRl (http://evil.example/)"/><rect fill="url&#9;(http://evil.example/)"/></svg>`, only(`<rect/><rect/>`), nil},
+	{"url nested inside a colour function", `<svg ` + svgNS + `><rect fill="rgb(url(http://evil.example/))"/></svg>`, only(`<rect/>`), nil},
+	{"look-alike letters for url", `<svg ` + svgNS + `><rect fill="ｕｒｌ(http://evil.example/)"/></svg>`, only(`<rect/>`), nil},
+	{"style element closed early by its own text", `<svg ` + svgNS + `><style>.a{fill:red}&lt;/style&gt;&lt;script&gt;alert(1)&lt;/script&gt;</style><rect class="a"/></svg>`, only(`<rect fill="red"/>`), nil},
+	{"style rule that tries to write an attribute", `<svg ` + svgNS + `><style>.a{fill:red" onload="alert(1)}</style><rect class="a"/></svg>`, only(`<rect/>`), nil},
+	{"style attribute with a quote and a handler", `<svg ` + svgNS + `><rect style='fill:red" onload="alert(1)'/></svg>`, only(`<rect/>`), nil},
+	{"font-family carrying a quote breakout", `<svg ` + svgNS + `><text font-family='x" onload="alert(1)'>t</text></svg>`, only(`<text>t</text>`), nil},
+	{"font-family from CSS with url", `<svg ` + svgNS + `><text style="font-family:'a', url(http://evil.example/f)">t</text></svg>`, only(`<text>t</text>`), nil},
+	{"address in an attribute that takes a name", `<svg ` + svgNS + `><filter id="f"><feBlend in="other.svg" in2="//evil.example"/></filter></svg>`, only(`<filter id="f"><feBlend in="other.svg"/></filter>`), nil},
+	{"link on an element that may not carry one", `<svg ` + svgNS + ` xmlns:xlink="http://www.w3.org/1999/xlink"><rect xlink:href="#a"/><filter xlink:href="#a"/><stop href="#a"/></svg>`, only(`<rect/><filter/><stop/>`), nil},
+	{"use pointing at the root", `<svg id="r" ` + svgNS + `><use href="#r"/></svg>`, "", ErrTooComplex},
+	{"import behind a CSS comment and upper case", `<svg ` + svgNS + `><style>@IMPORT/**/"http://evil.example/a.css";.a{fill:red}</style><rect class="a"/></svg>`, only(`<rect fill="red"/>`), nil},
+	{"expression in a presentation attribute", `<svg ` + svgNS + `><rect width="expression(alert(1))" opacity="calc(1)"/></svg>`, only(`<rect/>`), nil},
+	{"character reference inside an attribute name", `<svg ` + svgNS + `><rect on&#108;oad="alert(1)"/></svg>`, "", ErrMalformed},
+	{"handler on an element behind a second SVG prefix", `<svg ` + svgNS + ` xmlns:svg="http://www.w3.org/2000/svg"><svg:rect onclick="alert(1)" width="1"/></svg>`, only(`<rect width="1"/>`), nil},
+	{"control character by reference", `<svg ` + svgNS + `><title>a&#0;b</title></svg>`, "", ErrMalformed},
+	{"direction override and C1 characters in text", "<svg " + svgNS + "><title>a\u202Eb\u0085c</title></svg>", only("<title>a\u202Eb\u0085c</title>"), nil},
+	{"var with an outside fallback in an attribute", `<svg ` + svgNS + `><rect fill="var(--x, url(http://evil.example/))"/></svg>`, only(`<rect/>`), nil},
+	{"link with a script address around a shape", `<svg ` + svgNS + `><a href="javascript:alert(1)" onclick="alert(2)"><rect width="1"/></a></svg>`, only(`<g><rect width="1"/></g>`), nil},
+}
+
+func TestHoldsAgainstBypassAttempts(t *testing.T) {
+	for _, attempt := range bypassAttempts {
+		t.Run(attempt.name, func(t *testing.T) {
+			output, _, err := Sanitize([]byte(attempt.document))
+			if !errors.Is(err, attempt.err) {
+				t.Fatalf("got error %v, want %v", err, attempt.err)
+			}
+			if err != nil {
+				return
+			}
+			assertOnlyListedNames(t, output)
+			if string(output) != attempt.want {
+				t.Errorf("got\n%s\nwant\n%s", output, attempt.want)
+			}
+		})
+	}
+}

@@ -111,10 +111,13 @@ func merge(winners, declared []winner, specificity uint64) []winner {
 
 func cleanDeclaration(d declaration) (int, string, Reason, bool) {
 	property, known := propertyIndex[d.property]
-	if !known || d.value == "" {
+	if !known {
 		return 0, "", ReasonUnsupportedStyle, false
 	}
 	value, reason, ok := cleanValue(properties[property].kind, d.value)
+	if ok && strings.TrimSpace(value) == "" {
+		return 0, "", ReasonUnsupportedStyle, false
+	}
 	return property, value, reason, ok
 }
 
