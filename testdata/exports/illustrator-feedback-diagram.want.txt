@@ -1,0 +1,1 @@
+refused: svgsanitize: input declares entities
