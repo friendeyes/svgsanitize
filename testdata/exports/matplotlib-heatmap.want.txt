@@ -1,0 +1,4 @@
+left out: 3
+doctype DOCTYPE: not allowed
+element metadata: not allowed
+element image: not allowed
