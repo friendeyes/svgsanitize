@@ -46,6 +46,16 @@ func sanitize(t *testing.T, input string) (string, Report) {
 	return string(output), report
 }
 
+func sanitizeWith(t *testing.T, options Options, input string) (string, Report) {
+	t.Helper()
+	output, report, err := New(options).Sanitize([]byte(input))
+	if err != nil {
+		t.Fatalf("Sanitize refused the document: %v", err)
+	}
+	assertOnlyListedNamesWith(t, output, options)
+	return string(output), report
+}
+
 func removed(report Report) []string {
 	lines := []string{}
 	for _, r := range report.Removals {
@@ -55,6 +65,11 @@ func removed(report Report) []string {
 }
 
 func assertOnlyListedNames(t testing.TB, output []byte) {
+	t.Helper()
+	assertOnlyListedNamesWith(t, output, Options{})
+}
+
+func assertOnlyListedNamesWith(t testing.TB, output []byte, options Options) {
 	t.Helper()
 	decoder := xml.NewDecoder(bytes.NewReader(output))
 	for {
@@ -67,11 +82,12 @@ func assertOnlyListedNames(t testing.TB, output []byte) {
 		}
 		switch tk := token.(type) {
 		case xml.StartElement:
-			if tk.Name.Space != svgNamespace || !allowedElements[tk.Name.Local] {
+			listed := allowedElements[tk.Name.Local] || options.AllowRasterImages && tk.Name.Local == "image"
+			if tk.Name.Space != svgNamespace || !listed {
 				t.Fatalf("output holds element %q in namespace %q\n%s", tk.Name.Local, tk.Name.Space, output)
 			}
 			for _, a := range tk.Attr {
-				if problem := attributeProblem(a); problem != "" {
+				if problem := attributeProblem(tk.Name.Local, a, options); problem != "" {
 					t.Fatalf("output holds %s on %q\n%s", problem, tk.Name.Local, output)
 				}
 			}
@@ -81,7 +97,7 @@ func assertOnlyListedNames(t testing.TB, output []byte) {
 	}
 }
 
-func attributeProblem(a xml.Attr) string {
+func attributeProblem(element string, a xml.Attr, options Options) string {
 	space, local := a.Name.Space, a.Name.Local
 	described := fmt.Sprintf("attribute %q in namespace %q with value %q", local, space, a.Value)
 	switch {
@@ -92,6 +108,11 @@ func attributeProblem(a xml.Attr) string {
 		return ""
 	case space == "xmlns":
 		if local != "xlink" || a.Value != xlinkNamespace {
+			return described
+		}
+		return ""
+	case space == xlinkNamespace && local == "href" && element == "image":
+		if !options.AllowRasterImages || !isCanonicalRaster(a.Value) {
 			return described
 		}
 		return ""

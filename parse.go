@@ -35,6 +35,7 @@ type node struct {
 	style      string
 	children   []child
 	inherited  *inherited
+	pixels     int
 	replaces   uint8
 	contextual bool
 	measure    measure
@@ -103,6 +104,7 @@ type parser struct {
 	sheet    *strings.Builder
 	sheetAt  position
 	seen     map[xml.Name]struct{}
+	lax      bool
 }
 
 func parse(input []byte, limits Options) (*document, error) {
@@ -156,7 +158,8 @@ func (p *parser) open(t xml.StartElement, at position) error {
 	if p.depth > p.limits.MaxDepth {
 		return tooComplex("elements nested deeper than %d", p.limits.MaxDepth)
 	}
-	if err := p.inspect(t.Attr); err != nil {
+	isRaster := p.limits.AllowRasterImages && t.Name.Local == rasterElement && p.isSVG(t.Name.Space)
+	if err := p.inspect(t.Attr, isRaster); err != nil {
 		return err
 	}
 	if p.skipping > 0 {
@@ -164,12 +167,15 @@ func (p *parser) open(t xml.StartElement, at position) error {
 		return nil
 	}
 	isRoot := p.document.root == nil
+	if isRoot {
+		p.lax = p.limits.AcceptMissingNamespace && t.Name.Space == ""
+	}
 	switch {
-	case isRoot && (t.Name.Space != svgNamespace || t.Name.Local != "svg"):
+	case isRoot && (!p.isSVG(t.Name.Space) || t.Name.Local != "svg"):
 		return ErrNotSVG
 	case !isRoot && len(p.stack) == 0:
 		return malformed("more than one root element")
-	case t.Name.Space != svgNamespace:
+	case !p.isSVG(t.Name.Space):
 		p.document.drop(KindElement, t.Name.Local, ReasonForeignNamespace, at)
 		p.skipping = 1
 		return nil
@@ -180,7 +186,7 @@ func (p *parser) open(t xml.StartElement, at position) error {
 	case t.Name.Local == "style":
 		p.openStyle(t.Attr, at)
 		return nil
-	case !allowedElements[t.Name.Local] && t.Name.Local != "a":
+	case !allowedElements[t.Name.Local] && t.Name.Local != "a" && !isRaster:
 		p.document.drop(KindElement, t.Name.Local, ReasonNotAllowed, at)
 		p.skipping = 1
 		return nil
@@ -190,7 +196,22 @@ func (p *parser) open(t xml.StartElement, at position) error {
 		name = p.linkStandIn()
 	}
 	n := &node{name: name, styledAs: t.Name.Local, at: at}
-	p.classify(n, t.Attr)
+	if isRaster {
+		kept, reason, err := p.raster(t.Attr)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			p.document.drop(KindElement, rasterElement, reason, at)
+			p.skipping = 1
+			return nil
+		}
+		n.pixels = kept.pixels
+		p.classify(n, t.Attr)
+		n.set(linkAttribute, kept.link)
+	} else {
+		p.classify(n, t.Attr)
+	}
 	if isRoot {
 		p.document.root = n
 	} else {
@@ -209,10 +230,22 @@ func (p *parser) linkStandIn() string {
 	return "g"
 }
 
-func (p *parser) inspect(attrs []xml.Attr) error {
+func (p *parser) isSVG(space string) bool {
+	return space == svgNamespace || p.lax && space == ""
+}
+
+func (p *parser) isLink(name xml.Name) bool {
+	if name.Local != "href" {
+		return false
+	}
+	return name.Space == "" || name.Space == xlinkNamespace || p.lax && name.Space == undeclaredXlink
+}
+
+func (p *parser) inspect(attrs []xml.Attr, isRaster bool) error {
 	clear(p.seen)
 	for _, a := range attrs {
-		if len(a.Value) > p.limits.MaxAttributeBytes {
+		measuredByImageLimit := isRaster && p.isLink(a.Name)
+		if len(a.Value) > p.limits.MaxAttributeBytes && !measuredByImageLimit {
 			return tooComplex("attribute longer than %d bytes", p.limits.MaxAttributeBytes)
 		}
 		if _, twice := p.seen[a.Name]; twice {
@@ -244,10 +277,10 @@ func (p *parser) openStyle(attrs []xml.Attr, at position) {
 func (p *parser) classify(n *node, attrs []xml.Attr) {
 	for _, a := range attrs {
 		space, local := a.Name.Space, a.Name.Local
-		isLink := local == "href" && (space == "" || space == xlinkNamespace)
+		isLink := p.isLink(a.Name)
 		switch {
 		case space == "xmlns", space == "" && local == "xmlns":
-		case isLink && !linkElements[n.name]:
+		case isLink && !linkElements[n.name] && n.pixels == 0:
 			p.document.drop(KindAttribute, "href", ReasonNotAllowed, n.at)
 		case isLink:
 			if _, taken := n.attr(linkAttribute); !taken || space == "" {

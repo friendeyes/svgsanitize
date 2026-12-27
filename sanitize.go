@@ -6,6 +6,10 @@
 //
 // The output is written from what was parsed, against an allowlist. It holds
 // no script, no event handler, no CSS and no reference outside itself.
+//
+// Two things are accepted only when asked for, through Options: embedded PNG
+// and JPEG images, and a document that lacks the SVG namespace. Both are off
+// by default.
 package svgsanitize
 
 import (
@@ -25,9 +29,14 @@ var (
 	ErrTooComplex = errors.New("svgsanitize: document is over a limit")
 )
 
-// Options are the limits a Sanitizer enforces. A zero or negative field takes
-// its default. A document over a limit is refused, never cut. The one limit
-// that refuses nothing is MaxReportedRemovals, which shortens the report.
+// Options are the limits a Sanitizer enforces, and the two things it accepts
+// only when asked. A zero or negative limit takes its default. A document over
+// a limit is refused, never cut. The one limit that refuses nothing is
+// MaxReportedRemovals, which shortens the report.
+//
+// AllowRasterImages and AcceptMissingNamespace are off by default. With both
+// off, a Sanitizer gives the outputs, reports and errors it gave before they
+// existed.
 type Options struct {
 	// MaxInputBytes is the longest input read. Default 1 MiB.
 	MaxInputBytes int
@@ -48,6 +57,32 @@ type Options struct {
 	// MaxReportedRemovals is the most removals a Report lists. The rest are
 	// counted in Report.Omitted. Default 1 000.
 	MaxReportedRemovals int
+	// MaxImageBytes is the most decoded bytes one embedded image may hold. It
+	// is read only with AllowRasterImages. Default 512 KiB.
+	MaxImageBytes int
+	// MaxImagePixels is the most pixels the embedded images of one document
+	// may draw, width times height, each image counted wherever it is drawn:
+	// through use, patterns, masks and markers. It is read only with
+	// AllowRasterImages. Default 16 777 216, which is 4 096 by 4 096.
+	MaxImagePixels int
+	// AllowRasterImages keeps an image element whose link is a base64 data URI
+	// of type image/png or image/jpeg. The base64 is decoded strictly, the
+	// content must be what the type says, the dimensions are read from the
+	// header and the link is written again from the decoded bytes. Any other
+	// image is left out and reported: a URL, a file path, SVG, GIF, WebP.
+	//
+	// The bytes inside the image are not cleaned. Metadata stays, EXIF with its
+	// GPS position included, and so does data after the end of the image. The
+	// pixels are never decoded. MaxAttributeBytes does not measure the link of
+	// an image: MaxImageBytes and MaxInputBytes do.
+	AllowRasterImages bool
+	// AcceptMissingNamespace accepts a document whose root is svg with no
+	// namespace at all, as SVG copied from an HTML page is. In such a document
+	// elements with no namespace are read as SVG, and the prefix xlink is
+	// accepted on href without being declared. The output always declares the
+	// SVG namespace. A root in another namespace is still ErrNotSVG, and a
+	// document whose root has the SVG namespace is read as without the option.
+	AcceptMissingNamespace bool
 }
 
 // Sanitizer sanitizes documents within its limits. It is safe for concurrent use.
@@ -55,7 +90,7 @@ type Sanitizer struct {
 	limits Options
 }
 
-// New returns a Sanitizer with the given limits.
+// New returns a Sanitizer with the given limits and options.
 func New(options Options) *Sanitizer {
 	return &Sanitizer{limits: Options{
 		MaxInputBytes:       positiveOr(options.MaxInputBytes, 1<<20),
@@ -66,13 +101,18 @@ func New(options Options) *Sanitizer {
 		MaxRenderedElements: positiveOr(options.MaxRenderedElements, 100_000),
 		MaxReferenceDepth:   positiveOr(options.MaxReferenceDepth, 16),
 		MaxReportedRemovals: positiveOr(options.MaxReportedRemovals, 1_000),
+		MaxImageBytes:       positiveOr(options.MaxImageBytes, 512<<10),
+		MaxImagePixels:      positiveOr(options.MaxImagePixels, 1<<24),
+
+		AllowRasterImages:      options.AllowRasterImages,
+		AcceptMissingNamespace: options.AcceptMissingNamespace,
 	}}
 }
 
 var standard = New(Options{})
 
-// Sanitize rewrites input with the default limits. It returns the new
-// document and what was left out of it.
+// Sanitize rewrites input with the default limits and no option. It returns
+// the new document and what was left out of it.
 func Sanitize(input []byte) ([]byte, Report, error) {
 	return standard.Sanitize(input)
 }
