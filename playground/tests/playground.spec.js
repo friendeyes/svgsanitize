@@ -179,14 +179,28 @@ test("a paste over 2 MiB is refused before it reaches the box", async ({ page, b
   await open(page);
 
   const accepted = await page.locator("#input").evaluate((input) => {
-    const data = new DataTransfer();
-    data.setData("text", "a".repeat(2 * 1024 * 1024 + 1));
-    return input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true, bubbles: true }));
+    const text = "a".repeat(2 * 1024 * 1024 + 1);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    // Firefox fills a scripted paste only from its own dataType and data.
+    const paste = { clipboardData, dataType: "text/plain", data: text, cancelable: true, bubbles: true };
+    return input.dispatchEvent(new ClipboardEvent("paste", paste));
   });
 
   expect(accepted).toBe(false);
   await expect(page.locator("#input-note")).toHaveText("That is more than the 2 MiB this page takes.");
   expect(await page.locator("#input").inputValue()).toBe("");
+});
+
+test("an input over 2 MiB that reaches the box anyway is not run", async ({ page }) => {
+  await open(page);
+  await pick(page, "Script and onload");
+  await expect(page.locator("#result")).toBeVisible();
+
+  await page.locator("#input").fill("<svg>" + "a".repeat(2 * 1024 * 1024));
+
+  await expect(page.locator("#status")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#result")).toBeHidden();
 });
 
 test("a run that does not answer is stopped after 5 seconds and the page recovers", async ({ page }) => {
@@ -299,10 +313,7 @@ for (const scheme of ["light", "dark"]) {
       const spill = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
-      await test.info().attach(`page-${scheme}-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: "image/png",
-      });
+      await page.screenshot({ fullPage: true, path: test.info().outputPath(`page-${scheme}-${width}.png`) });
       expect(spill).toBeLessThanOrEqual(0);
     });
   }
