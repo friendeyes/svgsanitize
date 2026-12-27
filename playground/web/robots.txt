@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://friendeyes.github.io/svgsanitize/sitemap.xml
+Sitemap: https://svgsanitize.friendeyes.com/sitemap.xml

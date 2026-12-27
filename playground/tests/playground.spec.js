@@ -123,7 +123,7 @@ test("the yellow banner says what the page does, with its version", async ({ pag
 
 test("search engines and agents are told what the page is", async ({ page, request }) => {
   await open(page);
-  const address = "https://friendeyes.github.io/svgsanitize/";
+  const address = "https://svgsanitize.friendeyes.com/";
 
   await expect(page).toHaveTitle("svgsanitize playground | SVG sanitizer for Go, by friendeyes");
   await expect(page.locator("h1")).toHaveText("Playground");

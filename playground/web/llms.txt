@@ -25,7 +25,7 @@ go get github.com/friendeyes/svgsanitize
 
 ## Links
 
-- [Playground](https://friendeyes.github.io/svgsanitize/): paste an SVG and see the output and what was left out. It runs in the browser as WebAssembly; nothing is uploaded.
+- [Playground](https://svgsanitize.friendeyes.com/): paste an SVG and see the output and what was left out. It runs in the browser as WebAssembly; nothing is uploaded.
 - [Source and readme](https://github.com/friendeyes/svgsanitize)
 - [API reference](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
 - [Specification](https://github.com/friendeyes/svgsanitize/blob/main/docs/spec.md)

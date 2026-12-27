@@ -2,7 +2,7 @@
 
 Status: approved by the owner on 2026-12-27, from a short spec, without a grill.
 
-A page on GitHub Pages where a visitor pastes an SVG and sees at once what the library makes of it. The library runs in the visitor's browser as WebAssembly. There is no server, no analytics, and nothing is uploaded; the page says so.
+A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visitor pastes an SVG and sees at once what the library makes of it. The library runs in the visitor's browser as WebAssembly. There is no server, no analytics, and nothing is uploaded; the page says so.
 
 ## Use cases
 
@@ -72,7 +72,7 @@ The friendeyes mark stands beside the name and is the page's icon, on the owner'
 
 The page carries a description, a canonical address, Open Graph fields and a JSON-LD graph: friendeyes, the playground and the library's source. Beside it are `robots.txt`, `sitemap.xml` and `llms.txt`.
 
-A crawler reads `robots.txt` and `llms.txt` only at the root of a host, and this page lives under `/svgsanitize/` on `friendeyes.github.io`. The two files take effect the day the page has a host of its own. There is no share image yet.
+The page's address is `https://svgsanitize.friendeyes.com/`, the owner's choice of 2026-12-27: a host of its own, so `robots.txt` and `llms.txt` sit at its root, where a crawler looks for them. The custom domain is a setting of GitHub Pages and a DNS record, both the owner's; the address GitHub gives the page, `friendeyes.github.io/svgsanitize/`, then leads to it. There is no share image yet.
 
 ## Layout
 

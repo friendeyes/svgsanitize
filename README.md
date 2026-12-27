@@ -9,7 +9,7 @@
 
 **Make an uploaded SVG safe to store, serve and render. One function call, Go standard library only.**
 
-**[Try it in your browser](https://friendeyes.github.io/svgsanitize/):** paste an SVG and see what comes out and what was left out. It runs on your machine, as WebAssembly; nothing is uploaded.
+**[Try it in your browser](https://svgsanitize.friendeyes.com/):** paste an SVG and see what comes out and what was left out. It runs on your machine, as WebAssembly; nothing is uploaded.
 
 ```go
 output, report, err := svgsanitize.Sanitize(upload)
