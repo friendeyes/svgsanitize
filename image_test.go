@@ -455,6 +455,18 @@ func drawnByAMarker(link string, points int) string {
 	return bare(marker + fmt.Sprintf(`<path d="%s" marker-mid="url(#m)"/>`, vertices(points)))
 }
 
+func drawnThroughAMarkersContext(link, markerFill string, points int) string {
+	pattern := `<pattern id="p" width="1" height="1"><image width="1" height="1" xlink:href="` + link + `"/></pattern>`
+	marker := `<marker id="m"><path d="M0 0L2 1L0 2z" fill="` + markerFill + `"/></marker>`
+	return bare(pattern + marker + fmt.Sprintf(`<path d="%s" fill="url(#p)" marker-mid="url(#m)"/>`, vertices(points)))
+}
+
+func drawnThroughAUsesContext(link, shapeFill string, shapes int) string {
+	pattern := `<pattern id="p" width="1" height="1"><image width="1" height="1" xlink:href="` + link + `"/></pattern>`
+	symbol := `<symbol id="s"><g fill="#f00">` + strings.Repeat(`<rect width="1" height="1" fill="`+shapeFill+`"/>`, shapes) + `</g></symbol>`
+	return bare(pattern + symbol + `<use xlink:href="#s" fill="url(#p)"/>`)
+}
+
 func TestCountsThePixelsImagesDraw(t *testing.T) {
 	tile := dataURI("image/png", pngHeader(100, 100))
 	dot := dataURI("image/png", pngHeader(1, 1))
@@ -478,6 +490,13 @@ func TestCountsThePixelsImagesDraw(t *testing.T) {
 		{"a mask with the image on 2 000 shapes", drawnByAMask(tile, 2_000), true},
 		{"a marker with the image on a path of 100 points", drawnByAMarker(tile, 100), false},
 		{"a marker with the image on a path of 1 000 points", drawnByAMarker(tile, 1_000), true},
+		{"a marker that sets its own paint, on a path filled with the image", drawnThroughAMarkersContext(tile, "#000", 1_000), false},
+		{"a marker that paints with the fill of its path, 100 points", drawnThroughAMarkersContext(tile, "context-fill", 100), false},
+		{"a marker that paints with the fill of its path, 1 000 points", drawnThroughAMarkersContext(tile, "context-fill", 1_000), true},
+		{"a symbol that sets its own paint, used with the image as fill", drawnThroughAUsesContext(tile, "#000", 1_000), false},
+		{"a symbol of 100 shapes that paint with the fill of its use", drawnThroughAUsesContext(tile, "context-fill", 100), false},
+		{"a symbol of 1 000 shapes that paint with the fill of its use", drawnThroughAUsesContext(tile, "context-fill", 1_000), true},
+		{"one pixel in a marker that paints with the fill of its path", drawnThroughAMarkersContext(dot, "context-fill", 1_000), false},
 		{"one pixel used 1 677 times", drawnByUses(dot, 1_677), false},
 		{"one pixel in a pattern on 2 000 shapes", drawnByAPattern(dot, 2_000), false},
 		{"one pixel in a mask on 2 000 shapes", drawnByAMask(dot, 2_000), false},

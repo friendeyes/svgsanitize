@@ -60,11 +60,15 @@ func oneRuleManySelectors(size int) []byte {
 }
 
 func run(b *testing.B, document []byte, refused bool) {
+	runWith(b, standard, document, refused)
+}
+
+func runWith(b *testing.B, sanitizer *Sanitizer, document []byte, refused bool) {
 	b.SetBytes(int64(len(document)))
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, _, err := Sanitize(document); (err != nil) != refused {
+		if _, _, err := sanitizer.Sanitize(document); (err != nil) != refused {
 			b.Fatalf("refused is %v, want %v: %v", err != nil, refused, err)
 		}
 	}
@@ -92,4 +96,19 @@ func BenchmarkReferenceBomb(b *testing.B) {
 
 func BenchmarkEntityBomb(b *testing.B) {
 	run(b, []byte(entityDocuments["entities that expand each other"]), true)
+}
+
+func BenchmarkLargestImage(b *testing.B) {
+	largest := sized(pngHeader(4096, 4096), 512<<10)
+	runWith(b, New(withImages), []byte(bare(picture(dataURI("image/png", largest)))), false)
+}
+
+func BenchmarkImageDrawnManyTimes(b *testing.B) {
+	tile := dataURI("image/png", pngHeader(100, 100))
+	runWith(b, New(withImages), []byte(drawnByUses(tile, 1_676)), false)
+}
+
+func BenchmarkImageDrawnTooManyTimes(b *testing.B) {
+	tile := dataURI("image/png", pngHeader(100, 100))
+	runWith(b, New(withImages), []byte(drawnByAPattern(tile, 9_000)), true)
 }

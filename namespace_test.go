@@ -143,6 +143,12 @@ var namespaceCases = []struct {
 		[]string{"attribute href: foreign namespace"},
 	},
 	{
+		"a prefix bound to the literal namespace xlink reads as the undeclared one",
+		`<svg xmlns:z="xlink"><use z:href="#a"/><use z:href="http://evil.example/a.svg#a"/></svg>`,
+		`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a"/><use/></svg>`,
+		[]string{"attribute href: external reference"},
+	},
+	{
 		"a style element with no namespace is folded",
 		`<svg><style>.a{fill:red}@import url(http://evil.example/a.css);</style><rect class="a"/></svg>`,
 		only(`<rect fill="red"/>`),
