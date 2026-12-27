@@ -5,8 +5,9 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$here/dist"
-version="$(git -C "$here" describe --tags --always --dirty 2>/dev/null || echo unknown)"
-build="$(printf '%s' "$version" | tr -c 'A-Za-z0-9._-' '-')"
+version="$("$here/version.sh" "$here")"
+commit="$(git -C "$here" describe --tags --always --dirty 2>/dev/null || echo unknown)"
+build="$(printf '%s' "$commit" | tr -c 'A-Za-z0-9._-' '-')"
 
 rm -rf "$out"
 mkdir -p "$out"
@@ -23,4 +24,4 @@ cp "$runtime" "$out/wasm_exec.js"
 
 sed -i "s/__BUILD__/$build/g" "$out/index.html"
 
-echo "built $version into $out"
+echo "built $version ($commit) into $out"

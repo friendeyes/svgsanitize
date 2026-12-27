@@ -10,7 +10,7 @@ A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visito
 - P2. Pick an example: eight hostile ones and a clean one.
 - P3. Turn `AllowRasterImages` and `AcceptMissingNamespace` on and off. Both are off at the start. The result follows.
 - P4. A refused document shows its error, with no output and no preview.
-- P5. The page shows the version of the library it was built from.
+- P5. The page shows the version of the library it was built from: the release tag alone, such as `v1.1.1`, when no file of the library differs from that tag. When `main` carries library changes that no tag holds yet, it shows the long form, such as `v1.1.1-3-g1a2b3c4`, so it never claims a release it is not.
 
 ## Edge cases
 
@@ -81,6 +81,7 @@ The page's address is `https://svgsanitize.friendeyes.com/`, the owner's choice 
 - `playground/web` holds the static files. `playground/build.sh` builds `playground/dist` with the `wasm_exec.js` of the Go that compiled it.
 - `playground/tests` holds the browser tests, with Playwright through pnpm.
 - `.github/workflows/pages.yml` builds and publishes on every push to `main`. `ci.yml` runs the browser tests on every pull request.
+- `playground/version.sh` says which version the page shows, and `playground/version_test.sh` checks it on a throwaway repository. A tag is not a push to `main`: after a new tag, start the Pages workflow once by hand (`gh workflow run pages.yml --ref main`) so the page shows it.
 
 ## Tests
 
