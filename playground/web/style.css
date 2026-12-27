@@ -39,6 +39,7 @@
   --shade: none;
 
   --side: clamp(1.4rem, 6vw, 10rem);
+  --gap: 1.5rem;
   --radius-control: 0.9rem;
   --radius-panel: 1.4rem;
   --text-meta: 0.8125rem;
@@ -158,11 +159,17 @@ p {
 .brand {
   display: flex;
   align-items: center;
+  gap: 0.6rem;
   min-height: 44px;
   font-size: 1.6rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.brand img {
+  width: auto;
+  height: 2.4rem;
 }
 
 .maker {
@@ -231,7 +238,7 @@ main {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  margin-top: 1.5rem;
+  margin-top: var(--gap);
   padding: 1.25rem 1.75rem;
   border-radius: var(--radius-panel);
   background: var(--yellow);
@@ -250,35 +257,17 @@ main {
   font-size: var(--text-meta);
 }
 
-.banner a {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
-  transition: scale 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-.banner a:hover {
-  scale: 1.08;
-}
-
-.banner a:focus-visible {
-  outline-color: var(--black);
-  border-radius: 50%;
-}
-
 .banner img {
   display: block;
+  flex-shrink: 0;
   width: 3.5rem;
   height: 3.5rem;
 }
 
 .panes {
   display: grid;
-  gap: 1.5rem;
-  margin-top: 2.5rem;
+  gap: var(--gap);
+  margin-top: var(--gap);
 }
 
 @media (min-width: 60rem) {
@@ -509,7 +498,12 @@ noscript .status {
   }
 
   .brand {
+    gap: 0.4rem;
     font-size: 1.25rem;
+  }
+
+  .brand img {
+    height: 1.8rem;
   }
 
   .maker {

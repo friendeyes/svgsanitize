@@ -64,7 +64,8 @@ async function nothingRan(page, seen) {
   expect(seen.dialogs).toEqual([]);
   expect(seen.outside).toEqual([]);
   expect(seen.errors).toEqual([]);
-  expect(await page.locator("svg, foreignObject, iframe, form, script:not([src])").count()).toBe(0);
+  const markup = 'svg, foreignObject, iframe, form, script:not([src]):not([type="application/ld+json"])';
+  expect(await page.locator(markup).count()).toBe(0);
   expect(await page.locator("#status *, #summary *, #rows td *, #output *, #input-note *").count()).toBe(0);
 }
 
@@ -87,6 +88,13 @@ test("the header says svgsanitize by friendeyes and leads to friendeyes.com", as
   await expect(button).toHaveCSS("background-color", "rgb(255, 225, 0)");
   await expect.poll(() => button.locator("img").evaluate((logo) => logo.complete && logo.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole("link", { name: "by friendeyes" })).toHaveAttribute("href", "https://friendeyes.com/");
+  for (const link of await page.locator('header a[href^="https://"]').all()) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+  }
+  expect(await page.locator('header a[href^="https://"]').count()).toBe(3);
+  const mark = page.locator(".brand img");
+  await expect.poll(() => mark.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
 });
 
 test("the yellow banner says what the page does, with its version and the way to GitHub", async ({ page }) => {
@@ -104,10 +112,37 @@ test("the yellow banner says what the page does, with its version and the way to
   const logo = await banner.locator("img").boundingBox();
   const words = await banner.locator("p").first().boundingBox();
   expect(logo.x + logo.width).toBeLessThan(words.x);
-  await expect(page.getByRole("link", { name: "svgsanitize on GitHub" })).toHaveAttribute(
-    "href",
-    "https://github.com/friendeyes/svgsanitize",
-  );
+  const title = await page.locator("h1").boundingBox();
+  const above = box.y - (title.y + title.height);
+  const below = panes.y - (box.y + box.height);
+  expect(above).toBeCloseTo(below, 0);
+});
+
+test("search engines and agents are told what the page is", async ({ page, request }) => {
+  await open(page);
+  const address = "https://friendeyes.github.io/svgsanitize/";
+
+  await expect(page).toHaveTitle("SVG sanitizer playground | svgsanitize by friendeyes");
+  await expect(page.locator("h1")).toHaveText("SVG sanitizer");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", address);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /nothing uploaded/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", address);
+  const described = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  expect(described["@graph"].map((thing) => thing["@type"])).toEqual([
+    "Organization",
+    "WebApplication",
+    "SoftwareSourceCode",
+  ]);
+  expect(described["@graph"][1].url).toBe(address);
+
+  const robots = await request.get("./robots.txt");
+  expect(await robots.text()).toContain(`Sitemap: ${address}sitemap.xml`);
+  const sitemap = await request.get("./sitemap.xml");
+  expect(await sitemap.text()).toContain(`<loc>${address}</loc>`);
+  const forAgents = await request.get("./llms.txt");
+  expect(forAgents.headers()["content-type"]).toMatch(/^text\/plain/);
+  expect(await forAgents.text()).toMatch(/^# svgsanitize\n\n> /);
+  expect(await banner.locator("a, button").count()).toBe(0);
   await expect
     .poll(() => banner.locator("img").evaluate((logo) => logo.complete && logo.naturalWidth > 0))
     .toBe(true);
@@ -408,7 +443,7 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   await page.keyboard.press("Shift+Tab");
 
   const stops = [];
-  for (let i = 0; i < 19; i++) {
+  for (let i = 0; i < 18; i++) {
     if (i > 0) {
       await page.keyboard.press("Tab");
     }
@@ -426,7 +461,6 @@ test("the keyboard reaches every control, in order, with a visible focus", async
     "by friendeyes",
     "Reference",
     "GitHub",
-    "github",
     "Script and onload",
     "Handlers and javascript: links",
     "HTML in foreignObject",

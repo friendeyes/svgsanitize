@@ -17,6 +17,7 @@ const types = {
   ".txt": "text/plain; charset=utf-8",
   ".wasm": "application/wasm",
   ".woff2": "font/woff2",
+  ".xml": "application/xml",
 };
 
 createServer(async (request, response) => {
