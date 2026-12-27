@@ -1,6 +1,7 @@
 # svgsanitize
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/friendeyes/svgsanitize.svg)](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
+[![CI](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/tag/friendeyes/svgsanitize?sort=semver&label=release)](https://github.com/friendeyes/svgsanitize/tags)
 [![Go 1.23+](https://img.shields.io/badge/go-1.23%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](go.mod)
@@ -250,6 +251,8 @@ How it is tested:
 - a corpus of known attack payloads and bypass attempts, each with the output it must give;
 - every case a security review got through, first as a failing test;
 - native fuzzing of the whole path, checking that every name in any output is on the list and that a second pass changes nothing.
+
+All of it runs on every pull request and on `main`, on Go 1.23 and the latest stable, with the race detector, 60 seconds of each fuzz target and `govulncheck`. The workflow is [`ci.yml`](.github/workflows/ci.yml).
 
 ## Licence
 
