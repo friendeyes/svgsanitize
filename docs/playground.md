@@ -36,7 +36,7 @@ A page on GitHub Pages where a visitor pastes an SVG and sees at once what the l
 - The input is shown only as the value of a `textarea`. It is never rendered and never put into the page as markup.
 - The preview is an `img` whose source is a blob URL of the library's output. Nothing is drawn inline.
 - Every name and message that comes from the input is written with `textContent`.
-- The policy is in a `meta` tag: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`. `img-src 'self'` is there for the favicon.
+- The policy is in a `meta` tag: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`. `img-src 'self'` is there for the favicon and `font-src 'self'` for the typeface, both files of the page itself.
 - The library runs in a Web Worker, so a long run never blocks the page.
 - The hostile examples are served as `.txt`. Opened on its own, one of them is text, not a drawing that runs.
 
@@ -56,7 +56,14 @@ Static files only: a visitor costs one download. The WebAssembly is 3.3 MB, 0.95
 - Controls for the numeric limits.
 - A custom domain.
 - A mode switch: the page follows the system's light or dark setting.
-- The brand typeface as a file. The page names it and falls back to the system's.
+- The site's footer, for now.
+- The friendeyes mark. The site that holds it keeps all rights, and this repository is Apache-2.0: it goes in only on the owner's word.
+
+## Look
+
+The page takes its look from friendeyes.com: the header with the name, "by friendeyes" leading to friendeyes.com and the links on the right, the blue glow behind the page, yellow on black in dark mode, the rounded panels, and Alan Sans in two weights. Unlike the site, which is dark only, it keeps a light mode: blue on white.
+
+Alan Sans is served from the page's own files, `playground/web/fonts`, with its licence beside it (SIL Open Font License 1.1).
 
 ## Layout
 
@@ -79,4 +86,5 @@ In Chromium, Firefox and WebKit:
 - WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
 - nothing spills sideways and the table's headings stay on one line at 375, 768 and 1 280 pixels, in light and in dark, with a screenshot kept of each;
 - a megabyte in one word is sanitized and shown, and the page still answers (PE7);
-- the keyboard reaches every control in order, with a visible focus. Not in WebKit, where Tab skips buttons unless a system setting is on.
+- the header says "svgsanitize by friendeyes" and leads to friendeyes.com; the typeface is drawn from the page's own files, in both weights;
+- the keyboard reaches every link and control in order, with a visible focus. Not in WebKit, where Tab skips buttons unless a system setting is on.

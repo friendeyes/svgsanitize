@@ -78,6 +78,30 @@ test("starts empty, with the version it was built from and both options off", as
   await expect(page.locator("body")).toContainText("nothing uploaded");
 });
 
+test("the header says svgsanitize by friendeyes and leads to friendeyes.com", async ({ page }) => {
+  await open(page);
+
+  await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+Reference\s+GitHub\s*$/);
+  await expect(page.getByRole("link", { name: "by friendeyes" })).toHaveAttribute("href", "https://friendeyes.com/");
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/friendeyes/svgsanitize",
+  );
+});
+
+test("the typeface is drawn from the page's own files", async ({ page }) => {
+  const seen = await open(page);
+
+  const drawn = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((face) => face.status === "loaded").map((face) => `${face.family} ${face.weight}`);
+  });
+
+  expect(drawn.map((face) => face.replaceAll('"', "")).sort()).toEqual(["Alan Sans 300", "Alan Sans 600"]);
+  expect(seen.outside).toEqual([]);
+  expect(seen.errors).toEqual([]);
+});
+
 for (const example of hostile) {
   const name = example.options.length ? `${example.label} with ${example.options.join(", ")}` : example.label;
 
@@ -356,11 +380,13 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   await open(page);
   await pick(page, "Script and onload");
   await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
-  await page.locator("h1").click();
+  await page.locator("header a").first().focus();
 
   const stops = [];
-  for (let i = 0; i < 15; i++) {
-    await page.keyboard.press("Tab");
+  for (let i = 0; i < 18; i++) {
+    if (i > 0) {
+      await page.keyboard.press("Tab");
+    }
     stops.push(
       await page.evaluate(() => {
         const focused = document.activeElement;
@@ -371,6 +397,10 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   }
 
   expect(stops).toEqual([
+    "svgsanitize",
+    "by friendeyes",
+    "Reference",
+    "GitHub",
     "Script and onload",
     "Handlers and javascript: links",
     "HTML in foreignObject",
@@ -385,7 +415,6 @@ test("the keyboard reaches every control, in order, with a visible focus", async
     "accept-missing-namespace",
     "output",
     "report",
-    "github.com/friendeyes/svgsanitize",
   ]);
 
   await page.locator("#accept-missing-namespace").focus();
