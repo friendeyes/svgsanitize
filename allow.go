@@ -14,6 +14,11 @@ const (
 	spaceAttribute = "xml:space"
 )
 
+const (
+	rasterElement   = "image"
+	undeclaredXlink = "xlink"
+)
+
 type valueKind uint8
 
 const (

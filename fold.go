@@ -180,6 +180,11 @@ func (f *folder) visit(n *node) error {
 func (f *folder) clean(n *node) {
 	kept := n.attrs[:0]
 	for _, a := range n.attrs {
+		if n.pixels > 0 && a.name == linkAttribute {
+			f.document.links = true
+			kept = append(kept, a)
+			continue
+		}
 		value, reason, ok := cleanValue(kindOf(a.name), a.value)
 		if !ok {
 			name := a.name
