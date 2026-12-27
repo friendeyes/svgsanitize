@@ -18,6 +18,8 @@ The promise in the [readme](README.md#security) is the measure. An input that br
 
 - an output that holds a name that is not on the lists in [`allow.go`](allow.go);
 - an output that holds script, an event handler, CSS, or a reference outside the document;
+- with `AllowRasterImages`, an image in the output that is anything but a PNG or a JPEG data URI in the form the library writes, or images that get past `MaxImageBytes` or `MaxImagePixels`;
+- with the zero `Options`, a result that differs from the one before the options existed;
 - an output that is not well-formed, or that changes when it is sanitized again;
 - a document that gets past a limit: more elements, depth, references or bytes than the options allow;
 - an input that makes the library panic, or makes its work or memory grow faster than the input.
@@ -28,6 +30,7 @@ These are limits of the library, written down in the readme under "What it does 
 
 - a drawing that is safe and expensive to render: a very large canvas, blur or number of octaves;
 - a drawing that lost something it should have kept, or that is refused although it is harmless;
+- what is inside the bytes of a kept image: metadata, or data after its end. `AllowRasterImages` carries them and says so;
 - anything in a renderer, a browser or the application that uses the output.
 
 ## Supported versions

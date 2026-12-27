@@ -304,6 +304,7 @@ SVG copied out of an HTML page comes without `xmlns`, and with `xlink:href` whos
 - E27. In a document with no namespace, an element in the SVG namespace, behind a declared prefix or not, is read as SVG beside the ones with no namespace.
 - E28. In a document with no namespace, `xlink:href` behind a prefix bound to another namespace is foreign.
 - E29. With `AcceptMissingNamespace` on, a document whose root has the SVG namespace gives what it gives with the option off.
+- E30. In a document with no namespace, a prefix bound to the literal namespace `xlink` reads as the undeclared prefix does: the parser gives both the same name. The link behind it is checked like any other.
 
 ## Failure modes
 

@@ -6,6 +6,10 @@
 //
 // The output is written from what was parsed, against an allowlist. It holds
 // no script, no event handler, no CSS and no reference outside itself.
+//
+// Two things are accepted only when asked for, through Options: embedded PNG
+// and JPEG images, and a document that lacks the SVG namespace. Both are off
+// by default.
 package svgsanitize
 
 import (

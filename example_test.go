@@ -54,6 +54,20 @@ func ExampleNew() {
 	// svgsanitize: document is over a limit: more than 2 elements
 }
 
+func ExampleOptions() {
+	copied := []byte(`<svg viewBox="0 0 10 10"><circle r="4" onclick="alert(1)"/></svg>`)
+
+	_, _, err := svgsanitize.Sanitize(copied)
+	fmt.Println(err)
+
+	lenient := svgsanitize.New(svgsanitize.Options{AcceptMissingNamespace: true})
+	output, _, err := lenient.Sanitize(copied)
+	fmt.Println(string(output), err)
+	// Output:
+	// svgsanitize: root element is not svg in the SVG namespace
+	// <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="4"/></svg> <nil>
+}
+
 func ExampleSanitize_errors() {
 	uploads := []string{
 		`<html xmlns="http://www.w3.org/1999/xhtml"/>`,
