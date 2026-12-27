@@ -82,7 +82,12 @@ test("starts empty, with the version it was built from and both options off", as
 test("the header says svgsanitize by friendeyes and leads to friendeyes.com", async ({ page }) => {
   await open(page);
 
-  await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+Go reference\s+GitHub\s*$/);
+  await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+GitHub\s*$/);
+  const reference = page.getByRole("link", { name: "Go reference" });
+  await expect(reference).toHaveAttribute("href", "https://pkg.go.dev/github.com/friendeyes/svgsanitize");
+  await expect
+    .poll(() => reference.locator("img").evaluate((badge) => badge.complete && badge.naturalWidth > 0))
+    .toBe(true);
   const button = page.getByRole("link", { name: "GitHub", exact: true });
   await expect(button).toHaveAttribute("href", "https://github.com/friendeyes/svgsanitize");
   await expect(button).toHaveCSS("background-color", "rgb(255, 225, 0)");
@@ -453,7 +458,7 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   expect(stops).toEqual([
     "svgsanitize",
     "by friendeyes",
-    "Go reference",
+    "reference",
     "GitHub",
     "Script and onload",
     "Handlers and javascript: links",

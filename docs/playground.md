@@ -62,7 +62,7 @@ Static files only: a visitor costs one download. The WebAssembly is 3.3 MB, 0.95
 
 The page takes its look from friendeyes.com: the header with the name, "by friendeyes" leading to friendeyes.com and the links on the right, the blue glow behind the page, yellow on black in dark mode, the rounded panels, and Alan Sans in two weights. Unlike the site, which is dark only, it keeps a light mode: blue on white.
 
-The heading is "Playground". The tab title, the description and the reference link say it is for Go. Under the heading, a yellow banner as wide as the two panels says what the page does and shows the version, with nothing to click in it. The header's GitHub button is yellow too and carries the GitHub logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. "Go reference" stays words: the Go logo may not be used without permission or beside another logo, by Go's trademark guidelines.
+The heading is "Playground". The tab title, the description and the reference badge say it is for Go. Under the heading, a yellow banner as wide as the two panels says what the page does and shows the version, with nothing to click in it. The header's GitHub button is yellow too and carries the GitHub logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. The reference link is the Go Reference badge that pkg.go.dev gives for linking to a package's documentation, kept as a file of the page, `playground/web/go-reference.svg`, unchanged. The bare Go logo is not used: Go's trademark guidelines ask for permission for it.
 
 Alan Sans is served from the page's own files, `playground/web/fonts`, with its licence beside it (SIL Open Font License 1.1).
 
