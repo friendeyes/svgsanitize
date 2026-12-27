@@ -1,3 +1,6 @@
+// Copyright 2026 Vlad-Andrei Minciunescu
+// SPDX-License-Identifier: Apache-2.0
+
 package svgsanitize
 
 import "strings"
