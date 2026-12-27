@@ -1,0 +1,73 @@
+package svgsanitize
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func ordinaryDocument() []byte {
+	var body strings.Builder
+	body.WriteString(`<style>.st0{fill:#E30613;}.st1{fill:none;stroke:#1D1D1B;stroke-width:2;stroke-miterlimit:10;}</style>`)
+	for i := 0; i < 4_000; i++ {
+		fmt.Fprintf(&body, `<path class="st%d" d="M%d,10c5.5,0,10,4.5,10,10s-4.5,10-10,10S0,25.5,0,20S4.5,10,%d,10z"/>`+"\n", i%2, i, i)
+	}
+	return []byte(bare(body.String()))
+}
+
+func cascadeWorstCase() []byte {
+	var body strings.Builder
+	names := make([]string, 2_000)
+	body.WriteString(`<style>`)
+	for i := range names {
+		names[i] = fmt.Sprintf("c%d", i)
+		fmt.Fprintf(&body, `.c%d{fill:#000;stroke:#000;opacity:1}`, i)
+	}
+	body.WriteString(`</style>`)
+	everyClass := strings.Join(names, " ")
+	for i := 0; i < 60; i++ {
+		body.WriteString(`<g class="` + everyClass + `"/>`)
+	}
+	return []byte(bare(body.String()))
+}
+
+func universalRule() []byte {
+	var rule strings.Builder
+	for _, p := range properties {
+		if p.kind == kindPlain {
+			rule.WriteString(p.name + ":inherit;")
+		}
+	}
+	return []byte(bare(`<style>*{` + rule.String() + `}</style>` + strings.Repeat("<g/>", 9_000)))
+}
+
+func run(b *testing.B, document []byte, refused bool) {
+	b.SetBytes(int64(len(document)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, err := Sanitize(document); (err != nil) != refused {
+			b.Fatalf("refused is %v, want %v: %v", err != nil, refused, err)
+		}
+	}
+}
+
+func BenchmarkOrdinaryDocument(b *testing.B) {
+	run(b, ordinaryDocument(), false)
+}
+
+func BenchmarkCascadeWorstCase(b *testing.B) {
+	run(b, cascadeWorstCase(), false)
+}
+
+func BenchmarkUniversalRule(b *testing.B) {
+	run(b, universalRule(), true)
+}
+
+func BenchmarkReferenceBomb(b *testing.B) {
+	run(b, []byte(fanOut(12)), true)
+}
+
+func BenchmarkEntityBomb(b *testing.B) {
+	run(b, []byte(entityDocuments["entities that expand each other"]), true)
+}

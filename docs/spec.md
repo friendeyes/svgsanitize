@@ -30,7 +30,7 @@ func (s *Sanitizer) Check(input []byte) (Report, error)
 ```
 
 - `Sanitize` returns the rewritten document and what was left out.
-- `Check` does the same walk and returns only the report, for a caller that prefers to refuse a file rather than change it.
+- `Check` does the same work and returns only the report and the same error, for a caller that prefers to refuse a file rather than change it.
 - The package functions use the default limits. `New` takes other limits.
 - On an error there is no output and the report is empty.
 - A `Sanitizer` holds only its limits and is safe for concurrent use.
@@ -68,7 +68,7 @@ Removals come in document order. A name longer than 64 bytes is cut. Not reporte
 | `ErrMalformed`  | not well-formed XML, not UTF-8, an unknown entity, a duplicate attribute, a second root, text outside the root |
 | `ErrEntities`   | a DOCTYPE with an internal subset, where entities are declared                                         |
 | `ErrNotSVG`     | the root is not `svg` in the SVG namespace, or the input is empty                                      |
-| `ErrTooComplex` | over a limit on elements, depth, attribute length, selectors or references, or a reference cycle       |
+| `ErrTooComplex` | over a limit on elements, depth, attribute length, selectors, references or rewritten length, or a reference cycle |
 
 Errors wrap these values with detail and are tested with `errors.Is`.
 
@@ -76,10 +76,10 @@ Errors wrap these values with detail and are tested with `errors.Is`.
 
 | Option                | Default | Refuses                                                            |
 | --------------------- | ------- | ------------------------------------------------------------------ |
-| `MaxInputBytes`       | 1 MiB   | a longer input                                                     |
+| `MaxInputBytes`       | 1 MiB   | a longer input, and a document that would be longer once rewritten |
 | `MaxElements`         | 10 000  | more elements, counted whether kept or dropped                     |
 | `MaxDepth`            | 64      | deeper nesting                                                     |
-| `MaxAttributeBytes`   | 256 KiB | a longer attribute value                                           |
+| `MaxAttributeBytes`   | 256 KiB | a longer attribute value, or a longer value in a style rule        |
 | `MaxSelectors`        | 2 000   | more selectors across all `style` elements                         |
 | `MaxRenderedElements` | 100 000 | references that expand to more elements than this when drawn       |
 | `MaxReferenceDepth`   | 16      | a longer chain of references                                       |
@@ -168,6 +168,7 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - No XML declaration, no DOCTYPE, no comment, no processing instruction, no prefix other than `xlink:` and `xml:`.
 - Attributes keep the order they had. In an attribute value, a tab or a line break is written as a space. In text, a carriage return is written as a line feed.
 - An element with nothing inside is written self-closed.
+- The output is never longer than `MaxInputBytes`. Folding styles and escaping text can make a document grow; one that would grow past the limit is refused. So what was stored can always be sanitized again.
 - Sanitizing the output again returns the same bytes and an empty report.
 
 ## Use cases
@@ -202,16 +203,17 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - F2. Not well-formed, not UTF-8, another encoding declared, an unknown entity, a duplicate attribute, a second root, text outside the root: `ErrMalformed`.
 - F3. A DOCTYPE with an internal subset, which is where entity bombs and external entities are declared: `ErrEntities`.
 - F4. A root that is not `svg` in the SVG namespace, or an empty input: `ErrNotSVG`.
-- F5. More elements, deeper nesting, a longer attribute or more selectors than the limits: `ErrTooComplex`.
+- F5. More elements, deeper nesting, a longer attribute or style value, more selectors than the limits, or a document longer than `MaxInputBytes` once rewritten: `ErrTooComplex`.
 - F6. A reference cycle, references that expand past `MaxRenderedElements`, or a chain longer than `MaxReferenceDepth`: `ErrTooComplex`.
 - F7. No input makes the library panic, and every output it returns holds only names on the lists.
 
 ## Load
 
 - The library does no I/O, starts no goroutine and keeps no state between calls.
-- Work and memory must grow in step with the input, never faster. Three places could break that, and each has its own guard: the cascade (one merged entry per selector, capped by `MaxSelectors`), references (counted, not followed), and attribute checks (one pass per value).
+- Work and memory must grow in step with the input, never faster. Four places could break that, and each has its own guard: the cascade (one merged entry per selector, capped by `MaxSelectors`), references (counted, not followed), attribute checks (one pass per value), and the output (a rule such as `*{...}` lands on every element, so writing stops at `MaxInputBytes`).
+- The report holds one entry per thing left out, so it grows with the input and no faster.
 - At a thousand times today's input the byte limit refuses the document before any work is done. A caller that raises the limits pays in proportion.
-- Benchmarks in `bench_test.go` measure an ordinary document, the worst case for the cascade and a reference bomb. A number is quoted only once it was measured.
+- Benchmarks in `bench_test.go` measure an ordinary document, the worst case for the cascade, a rule that lands on every element, a reference bomb and an entity bomb. A number is quoted only once it was measured.
 
 ## Out of scope
 

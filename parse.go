@@ -1,0 +1,298 @@
+package svgsanitize
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"strings"
+)
+
+type position struct {
+	line   int
+	column int
+}
+
+type attribute struct {
+	name  string
+	value string
+}
+
+type child struct {
+	element *node
+	text    string
+}
+
+type node struct {
+	name     string
+	at       position
+	attrs    []attribute
+	classes  []string
+	style    string
+	children []child
+	measure  measure
+}
+
+type styleSheet struct {
+	at   position
+	text string
+}
+
+type document struct {
+	root     *node
+	sheets   []styleSheet
+	removals []Removal
+	links    bool
+}
+
+func (n *node) attr(name string) (string, bool) {
+	for _, a := range n.attrs {
+		if a.name == name {
+			return a.value, true
+		}
+	}
+	return "", false
+}
+
+func (n *node) set(name, value string) {
+	for i := range n.attrs {
+		if n.attrs[i].name == name {
+			n.attrs[i].value = value
+			return
+		}
+	}
+	n.attrs = append(n.attrs, attribute{name, value})
+}
+
+type locator struct {
+	input  []byte
+	offset int
+	line   int
+	column int
+}
+
+func (l *locator) at(offset int) position {
+	for l.offset < offset && l.offset < len(l.input) {
+		if l.input[l.offset] == '\n' {
+			l.line++
+			l.column = 1
+		} else {
+			l.column++
+		}
+		l.offset++
+	}
+	return position{l.line, l.column}
+}
+
+type parser struct {
+	limits   Options
+	document *document
+	stack    []*node
+	depth    int
+	elements int
+	skipping int
+	sheet    *strings.Builder
+	sheetAt  position
+	seen     map[xml.Name]struct{}
+}
+
+func parse(input []byte, limits Options) (*document, error) {
+	p := &parser{limits: limits, document: &document{}, seen: map[xml.Name]struct{}{}}
+	decoder := xml.NewDecoder(bytes.NewReader(input))
+	where := locator{input: input, line: 1, column: 1}
+	for {
+		offset := decoder.InputOffset()
+		token, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrMalformed, err)
+		}
+		if err := p.take(token, where.at(int(offset))); err != nil {
+			return nil, err
+		}
+	}
+	if p.document.root == nil {
+		return nil, ErrNotSVG
+	}
+	if len(p.stack) > 0 {
+		return nil, malformed("unclosed element")
+	}
+	return p.document, nil
+}
+
+func (p *parser) take(token xml.Token, at position) error {
+	switch t := token.(type) {
+	case xml.StartElement:
+		return p.open(t, at)
+	case xml.EndElement:
+		p.close()
+	case xml.CharData:
+		return p.text(t, at)
+	case xml.ProcInst:
+		p.instruction(t, at)
+	case xml.Directive:
+		return p.directive(t, at)
+	}
+	return nil
+}
+
+func (p *parser) open(t xml.StartElement, at position) error {
+	p.elements++
+	p.depth++
+	if p.elements > p.limits.MaxElements {
+		return tooComplex("more than %d elements", p.limits.MaxElements)
+	}
+	if p.depth > p.limits.MaxDepth {
+		return tooComplex("elements nested deeper than %d", p.limits.MaxDepth)
+	}
+	if err := p.inspect(t.Attr); err != nil {
+		return err
+	}
+	if p.skipping > 0 {
+		p.skipping++
+		return nil
+	}
+	isRoot := p.document.root == nil
+	switch {
+	case isRoot && (t.Name.Space != svgNamespace || t.Name.Local != "svg"):
+		return ErrNotSVG
+	case !isRoot && len(p.stack) == 0:
+		return malformed("more than one root element")
+	case t.Name.Space != svgNamespace:
+		p.document.drop(KindElement, t.Name.Local, ReasonForeignNamespace, at)
+		p.skipping = 1
+		return nil
+	case t.Name.Local == "style":
+		p.openStyle(t.Attr, at)
+		return nil
+	case !allowedElements[t.Name.Local]:
+		p.document.drop(KindElement, t.Name.Local, ReasonNotAllowed, at)
+		p.skipping = 1
+		return nil
+	}
+	n := &node{name: t.Name.Local, at: at}
+	p.classify(n, t.Attr)
+	if isRoot {
+		p.document.root = n
+	} else {
+		parent := p.stack[len(p.stack)-1]
+		parent.children = append(parent.children, child{element: n})
+	}
+	p.stack = append(p.stack, n)
+	return nil
+}
+
+func (p *parser) inspect(attrs []xml.Attr) error {
+	clear(p.seen)
+	for _, a := range attrs {
+		if len(a.Value) > p.limits.MaxAttributeBytes {
+			return tooComplex("attribute longer than %d bytes", p.limits.MaxAttributeBytes)
+		}
+		if _, twice := p.seen[a.Name]; twice {
+			return malformed("duplicate attribute " + label(a.Name.Local))
+		}
+		p.seen[a.Name] = struct{}{}
+	}
+	return nil
+}
+
+func (p *parser) openStyle(attrs []xml.Attr, at position) {
+	p.skipping = 1
+	for _, a := range attrs {
+		if a.Name.Space != "" {
+			continue
+		}
+		value := strings.ToLower(strings.TrimSpace(a.Value))
+		unsupportedType := a.Name.Local == "type" && value != "" && value != "text/css"
+		unsupportedMedia := a.Name.Local == "media" && value != "" && value != "all" && value != "screen"
+		if unsupportedType || unsupportedMedia {
+			p.document.drop(KindElement, "style", ReasonUnsupportedStyle, at)
+			return
+		}
+	}
+	p.sheet = &strings.Builder{}
+	p.sheetAt = at
+}
+
+func (p *parser) classify(n *node, attrs []xml.Attr) {
+	for _, a := range attrs {
+		space, local := a.Name.Space, a.Name.Local
+		isLink := local == "href" && (space == "" || space == xlinkNamespace)
+		switch {
+		case space == "xmlns", space == "" && local == "xmlns":
+		case isLink && !linkElements[n.name]:
+			p.document.drop(KindAttribute, "href", ReasonNotAllowed, n.at)
+		case isLink:
+			if _, taken := n.attr(linkAttribute); !taken || space == "" {
+				n.set(linkAttribute, a.Value)
+			}
+		case space == xmlNamespace && local == "space":
+			n.set(spaceAttribute, a.Value)
+		case space != "":
+			p.document.drop(KindAttribute, local, ReasonForeignNamespace, n.at)
+		case local == "class":
+			n.classes = strings.Fields(a.Value)
+		case local == "style":
+			n.style = a.Value
+		default:
+			if _, allowed := attributeKinds[local]; !allowed {
+				p.document.drop(KindAttribute, local, ReasonNotAllowed, n.at)
+				continue
+			}
+			n.attrs = append(n.attrs, attribute{local, a.Value})
+		}
+	}
+}
+
+func (p *parser) close() {
+	p.depth--
+	if p.skipping == 0 {
+		p.stack = p.stack[:len(p.stack)-1]
+		return
+	}
+	p.skipping--
+	if p.skipping == 0 && p.sheet != nil {
+		p.document.sheets = append(p.document.sheets, styleSheet{p.sheetAt, p.sheet.String()})
+		p.sheet = nil
+	}
+}
+
+func (p *parser) text(t xml.CharData, at position) error {
+	blank := len(bytes.TrimSpace(t)) == 0
+	switch {
+	case p.skipping == 1 && p.sheet != nil:
+		p.sheet.Write(t)
+	case p.skipping > 0:
+	case len(p.stack) == 0 && !blank:
+		return malformed("text outside the root element")
+	case len(p.stack) == 0:
+	default:
+		parent := p.stack[len(p.stack)-1]
+		if !blank && !textElements[parent.name] {
+			p.document.drop(KindText, parent.name, ReasonNotAllowed, at)
+			return nil
+		}
+		parent.children = append(parent.children, child{text: string(t)})
+	}
+	return nil
+}
+
+func (p *parser) instruction(t xml.ProcInst, at position) {
+	if p.skipping > 0 || t.Target == "xml" && p.document.root == nil {
+		return
+	}
+	p.document.drop(KindInstruction, t.Target, ReasonNotAllowed, at)
+}
+
+func (p *parser) directive(t xml.Directive, at position) error {
+	if p.document.root != nil || !bytes.HasPrefix(bytes.TrimSpace(t), []byte("DOCTYPE")) {
+		return malformed("unexpected declaration")
+	}
+	if bytes.IndexByte(t, '[') >= 0 {
+		return ErrEntities
+	}
+	p.document.drop(KindDoctype, "DOCTYPE", ReasonNotAllowed, at)
+	return nil
+}

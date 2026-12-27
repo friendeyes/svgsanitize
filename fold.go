@@ -1,0 +1,205 @@
+package svgsanitize
+
+import (
+	"slices"
+	"strings"
+)
+
+const (
+	rankImportant    = uint64(1) << 62
+	rankInline       = uint64(1) << 61
+	specificityShift = 59
+)
+
+const (
+	specificityElement = uint64(iota + 1)
+	specificityClass
+	specificityID
+)
+
+type winner struct {
+	property int
+	value    string
+	rank     uint64
+}
+
+type styleIndex struct {
+	universal []winner
+	byElement map[string][]winner
+	byClass   map[string][]winner
+	byID      map[string][]winner
+}
+
+func (d *document) styleIndex(limits Options) (*styleIndex, error) {
+	index := &styleIndex{
+		byElement: map[string][]winner{},
+		byClass:   map[string][]winner{},
+		byID:      map[string][]winner{},
+	}
+	selectors := 0
+	order := uint64(0)
+	for _, sheet := range d.sheets {
+		rules, skipped := parseStyleSheet(sheet.text)
+		for _, name := range skipped {
+			d.drop(KindRule, name, ReasonUnsupportedStyle, sheet.at)
+		}
+		for _, rule := range rules {
+			selectors += len(rule.selectors)
+			if selectors > limits.MaxSelectors {
+				return nil, tooComplex("more than %d style selectors", limits.MaxSelectors)
+			}
+			var declared []winner
+			for _, declaration := range rule.declarations {
+				if len(declaration.value) > limits.MaxAttributeBytes {
+					return nil, tooComplex("style value longer than %d bytes", limits.MaxAttributeBytes)
+				}
+				property, value, reason, ok := cleanDeclaration(declaration)
+				if !ok {
+					d.drop(KindDeclaration, declaration.property, reason, sheet.at)
+					continue
+				}
+				order++
+				rank := order
+				if declaration.important {
+					rank |= rankImportant
+				}
+				declared = append(declared, winner{property, value, rank})
+			}
+			for _, selector := range rule.selectors {
+				selector = strings.TrimSpace(selector)
+				if !index.add(selector, declared) {
+					d.drop(KindRule, selector, ReasonUnsupportedStyle, sheet.at)
+				}
+			}
+		}
+	}
+	return index, nil
+}
+
+func (x *styleIndex) add(selector string, declared []winner) bool {
+	if selector == "*" {
+		x.universal = merge(x.universal, declared, 0)
+		return true
+	}
+	table, name, specificity := x.byElement, selector, specificityElement
+	switch {
+	case strings.HasPrefix(selector, "."):
+		table, name, specificity = x.byClass, selector[1:], specificityClass
+	case strings.HasPrefix(selector, "#"):
+		table, name, specificity = x.byID, selector[1:], specificityID
+	}
+	if !validSelectorName(name) {
+		return false
+	}
+	table[name] = merge(table[name], declared, specificity)
+	return true
+}
+
+func merge(winners, declared []winner, specificity uint64) []winner {
+	for _, candidate := range declared {
+		candidate.rank |= specificity << specificityShift
+		at := slices.IndexFunc(winners, func(w winner) bool { return w.property == candidate.property })
+		switch {
+		case at < 0:
+			winners = append(winners, candidate)
+		case candidate.rank > winners[at].rank:
+			winners[at] = candidate
+		}
+	}
+	return winners
+}
+
+func cleanDeclaration(d declaration) (int, string, Reason, bool) {
+	property, known := propertyIndex[d.property]
+	if !known || d.value == "" {
+		return 0, "", ReasonUnsupportedStyle, false
+	}
+	value, reason, ok := cleanValue(properties[property].kind, d.value)
+	return property, value, reason, ok
+}
+
+type styled struct {
+	value string
+	rank  uint64
+	set   bool
+}
+
+type folder struct {
+	document *document
+	index    *styleIndex
+	best     []styled
+}
+
+func (d *document) fold(index *styleIndex) {
+	f := &folder{document: d, index: index, best: make([]styled, len(properties))}
+	f.visit(d.root)
+}
+
+func (f *folder) visit(n *node) {
+	f.clean(n)
+	f.cascade(n)
+	n.classes, n.style = nil, ""
+	for _, c := range n.children {
+		if c.element != nil {
+			f.visit(c.element)
+		}
+	}
+}
+
+func (f *folder) clean(n *node) {
+	kept := n.attrs[:0]
+	for _, a := range n.attrs {
+		value, reason, ok := cleanValue(kindOf(a.name), a.value)
+		if !ok {
+			name := a.name
+			if name == linkAttribute {
+				name = "href"
+			}
+			f.document.drop(KindAttribute, name, reason, n.at)
+			continue
+		}
+		if a.name == linkAttribute {
+			f.document.links = true
+		}
+		kept = append(kept, attribute{a.name, value})
+	}
+	n.attrs = kept
+}
+
+func (f *folder) cascade(n *node) {
+	clear(f.best)
+	f.consider(f.index.universal)
+	f.consider(f.index.byElement[n.name])
+	slices.Sort(n.classes)
+	for _, class := range slices.Compact(n.classes) {
+		f.consider(f.index.byClass[class])
+	}
+	if id, has := n.attr("id"); has {
+		f.consider(f.index.byID[id])
+	}
+	for order, declaration := range parseDeclarations(n.style) {
+		property, value, reason, ok := cleanDeclaration(declaration)
+		if !ok {
+			f.document.drop(KindDeclaration, declaration.property, reason, n.at)
+			continue
+		}
+		rank := rankInline | uint64(order)
+		if declaration.important {
+			rank |= rankImportant
+		}
+		f.consider([]winner{{property, value, rank}})
+	}
+	for property, best := range f.best {
+		if best.set {
+			n.set(properties[property].name, best.value)
+		}
+	}
+}
+
+func (f *folder) consider(winners []winner) {
+	for _, w := range winners {
+		if best := &f.best[w.property]; !best.set || w.rank > best.rank {
+			*best = styled{w.value, w.rank, true}
+		}
+	}
+}
