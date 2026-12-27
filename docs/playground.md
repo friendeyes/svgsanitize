@@ -62,7 +62,7 @@ Static files only: a visitor costs one download. The WebAssembly is 3.3 MB, 0.95
 
 The page takes its look from friendeyes.com: the header with the name, "by friendeyes" leading to friendeyes.com and the links on the right, the blue glow behind the page, yellow on black in dark mode, the rounded panels, and Alan Sans in two weights. Unlike the site, which is dark only, it keeps a light mode: blue on white.
 
-The page is named for what it does: its title is "SVG sanitizer". Under the title, a yellow banner as wide as the two panels says what the page does and shows the version, with the GitHub logo on its left; the logo there is a picture, not a link. The header's GitHub button is yellow too and carries the same logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. "Reference" stays a word: the Go logo may not be used without permission or beside another logo, by Go's trademark guidelines.
+The heading is "Playground". The tab title, the description and the reference link say it is for Go. Under the heading, a yellow banner as wide as the two panels says what the page does and shows the version, with the GitHub logo on its left; the logo there is a picture, not a link. The header's GitHub button is yellow too and carries the same logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. "Go reference" stays words: the Go logo may not be used without permission or beside another logo, by Go's trademark guidelines.
 
 Alan Sans is served from the page's own files, `playground/web/fonts`, with its licence beside it (SIL Open Font License 1.1).
 

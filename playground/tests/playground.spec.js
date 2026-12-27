@@ -82,7 +82,7 @@ test("starts empty, with the version it was built from and both options off", as
 test("the header says svgsanitize by friendeyes and leads to friendeyes.com", async ({ page }) => {
   await open(page);
 
-  await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+Reference\s+GitHub\s*$/);
+  await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+Go reference\s+GitHub\s*$/);
   const button = page.getByRole("link", { name: "GitHub", exact: true });
   await expect(button).toHaveAttribute("href", "https://github.com/friendeyes/svgsanitize");
   await expect(button).toHaveCSS("background-color", "rgb(255, 225, 0)");
@@ -122,8 +122,8 @@ test("search engines and agents are told what the page is", async ({ page, reque
   await open(page);
   const address = "https://friendeyes.github.io/svgsanitize/";
 
-  await expect(page).toHaveTitle("SVG sanitizer playground | svgsanitize by friendeyes");
-  await expect(page.locator("h1")).toHaveText("SVG sanitizer");
+  await expect(page).toHaveTitle("svgsanitize playground | SVG sanitizer for Go, by friendeyes");
+  await expect(page.locator("h1")).toHaveText("Playground");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", address);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /nothing uploaded/);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", address);
@@ -459,7 +459,7 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   expect(stops).toEqual([
     "svgsanitize",
     "by friendeyes",
-    "Reference",
+    "Go reference",
     "GitHub",
     "Script and onload",
     "Handlers and javascript: links",
