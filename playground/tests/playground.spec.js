@@ -380,7 +380,8 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   await open(page);
   await pick(page, "Script and onload");
   await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
-  await page.locator("header a").first().focus();
+  await page.locator("header a").nth(1).focus();
+  await page.keyboard.press("Shift+Tab");
 
   const stops = [];
   for (let i = 0; i < 18; i++) {
