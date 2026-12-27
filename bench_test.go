@@ -41,6 +41,21 @@ func universalRule() []byte {
 	return []byte(bare(`<style>*{` + rule.String() + `}</style>` + strings.Repeat("<g/>", 9_000)))
 }
 
+func oneRuleManySelectors(size int) []byte {
+	var rule strings.Builder
+	rule.WriteString(`<style>` + strings.Repeat("a,", 1_999) + `a{`)
+	for _, p := range properties {
+		if p.name != "fill" {
+			rule.WriteString(p.name + ":a;")
+		}
+	}
+	const repeated = "fill:a;"
+	room := size - rule.Len() - len(bare(`}</style>`))
+	rule.WriteString(strings.Repeat(repeated, room/len(repeated)))
+	rule.WriteString(`}</style>`)
+	return []byte(bare(rule.String()))
+}
+
 func run(b *testing.B, document []byte, refused bool) {
 	b.SetBytes(int64(len(document)))
 	b.ReportAllocs()
@@ -58,6 +73,10 @@ func BenchmarkOrdinaryDocument(b *testing.B) {
 
 func BenchmarkCascadeWorstCase(b *testing.B) {
 	run(b, cascadeWorstCase(), false)
+}
+
+func BenchmarkOneRuleManySelectors(b *testing.B) {
+	run(b, oneRuleManySelectors(1<<20), false)
 }
 
 func BenchmarkUniversalRule(b *testing.B) {

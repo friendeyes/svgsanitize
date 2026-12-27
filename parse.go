@@ -24,13 +24,17 @@ type child struct {
 }
 
 type node struct {
-	name     string
-	at       position
-	attrs    []attribute
-	classes  []string
-	style    string
-	children []child
-	measure  measure
+	name       string
+	styledAs   string
+	at         position
+	attrs      []attribute
+	classes    []string
+	style      string
+	children   []child
+	inherited  *inherited
+	replaces   uint8
+	contextual bool
+	measure    measure
 }
 
 type styleSheet struct {
@@ -39,10 +43,12 @@ type styleSheet struct {
 }
 
 type document struct {
-	root     *node
-	sheets   []styleSheet
-	removals []Removal
-	links    bool
+	root        *node
+	sheets      []styleSheet
+	removals    []Removal
+	omitted     int
+	maxRemovals int
+	links       bool
 }
 
 func (n *node) attr(name string) (string, bool) {
@@ -97,7 +103,7 @@ type parser struct {
 }
 
 func parse(input []byte, limits Options) (*document, error) {
-	p := &parser{limits: limits, document: &document{}, seen: map[xml.Name]struct{}{}}
+	p := &parser{limits: limits, document: &document{maxRemovals: limits.MaxReportedRemovals}, seen: map[xml.Name]struct{}{}}
 	decoder := xml.NewDecoder(bytes.NewReader(input))
 	where := locator{input: input, line: 1, column: 1}
 	for {
@@ -164,6 +170,10 @@ func (p *parser) open(t xml.StartElement, at position) error {
 		p.document.drop(KindElement, t.Name.Local, ReasonForeignNamespace, at)
 		p.skipping = 1
 		return nil
+	case !isRoot && textOnlyElements[p.stack[len(p.stack)-1].name]:
+		p.document.drop(KindElement, t.Name.Local, ReasonNotAllowed, at)
+		p.skipping = 1
+		return nil
 	case t.Name.Local == "style":
 		p.openStyle(t.Attr, at)
 		return nil
@@ -176,7 +186,7 @@ func (p *parser) open(t xml.StartElement, at position) error {
 	if name == "a" {
 		name = p.linkStandIn()
 	}
-	n := &node{name: name, at: at}
+	n := &node{name: name, styledAs: t.Name.Local, at: at}
 	p.classify(n, t.Attr)
 	if isRoot {
 		p.document.root = n
@@ -274,6 +284,7 @@ func (p *parser) close() {
 func (p *parser) text(t xml.CharData, at position) error {
 	blank := len(bytes.TrimSpace(t)) == 0
 	switch {
+	case len(t) == 0:
 	case p.skipping == 1 && p.sheet != nil:
 		p.sheet.Write(t)
 	case p.skipping > 0:

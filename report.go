@@ -33,6 +33,7 @@ const (
 
 // Removal is one thing the input held that the output does not.
 // Line and Column locate the element it belongs to, 1-based, Column in bytes.
+// Name is text from the input: escape it before showing it.
 type Removal struct {
 	Kind   Kind
 	Name   string
@@ -43,7 +44,10 @@ type Removal struct {
 
 // Report lists what was left out, in document order.
 type Report struct {
+	// Removals holds at most Options.MaxReportedRemovals entries.
 	Removals []Removal
+	// Omitted counts what was left out past that and is not listed.
+	Omitted int
 }
 
 // Clean reports whether nothing was left out.
@@ -65,6 +69,10 @@ func label(name string) string {
 }
 
 func (d *document) drop(kind Kind, name string, reason Reason, at position) {
+	if len(d.removals) >= d.maxRemovals {
+		d.omitted++
+		return
+	}
 	d.removals = append(d.removals, Removal{
 		Kind:   kind,
 		Name:   label(name),
@@ -78,5 +86,5 @@ func (d *document) report() Report {
 	slices.SortStableFunc(d.removals, func(a, b Removal) int {
 		return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
 	})
-	return Report{Removals: d.removals}
+	return Report{Removals: d.removals, Omitted: d.omitted}
 }

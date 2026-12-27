@@ -19,15 +19,15 @@ func cleanValue(kind valueKind, raw string) (string, Reason, bool) {
 	raw = fallbackOfVariables(raw)
 	switch kind {
 	case kindTransform:
-		return cleanFunctional(raw, transformFunctions, false)
+		return cleanFunctional(raw, grammar{functions: transformFunctions})
 	case kindColor:
-		return cleanFunctional(raw, colorFunctions, false)
+		return cleanFunctional(raw, grammar{functions: colorFunctions, hexColors: true})
 	case kindPaint:
-		return cleanFunctional(raw, colorFunctions, true)
+		return cleanFunctional(raw, grammar{functions: colorFunctions, hexColors: true, urls: true})
 	case kindLocalURL:
-		return cleanFunctional(raw, nil, true)
+		return cleanFunctional(raw, grammar{urls: true})
 	case kindFontFamily:
-		return checked(raw, isFontFamily)
+		return checked(unquoted(raw), isFontFamily)
 	}
 	return checked(raw, isPlain)
 }
@@ -65,12 +65,28 @@ func cleanReference(raw string) (string, Reason, bool) {
 	return value, "", true
 }
 
-func cleanFunctional(raw string, functions map[string]bool, urlAllowed bool) (string, Reason, bool) {
+type grammar struct {
+	functions map[string]bool
+	hexColors bool
+	urls      bool
+}
+
+func cleanFunctional(raw string, allowed grammar) (string, Reason, bool) {
 	out := make([]byte, 0, len(raw))
 	word := 0
 	for i := 0; i < len(raw); i++ {
 		c := raw[i]
 		switch {
+		case c == '#':
+			digits := hexDigits(raw[i+1:])
+			isColor := digits == 3 || digits == 4 || digits == 6 || digits == 8
+			endsThere := i+1+digits == len(raw) || !isWordByte(raw[i+1+digits])
+			if !allowed.hexColors || word != len(out) || !isColor || !endsThere {
+				return "", ReasonUnsafeValue, false
+			}
+			out = append(out, raw[i:i+1+digits]...)
+			i += digits
+			word = len(out)
 		case c == '(':
 			name := strings.ToLower(string(out[word:]))
 			length := strings.IndexByte(raw[i:], ')')
@@ -84,14 +100,14 @@ func cleanFunctional(raw string, functions map[string]bool, urlAllowed bool) (st
 				if !ok {
 					return "", reason, false
 				}
-				if !urlAllowed {
+				if !allowed.urls {
 					return "", ReasonUnsafeValue, false
 				}
 				out = append(out[:word], "url(#"...)
 				out = append(out, id...)
 				out = append(out, ')')
 			} else {
-				if !functions[name] || !isArguments(inner) {
+				if !allowed.functions[name] || !isArguments(inner) {
 					return "", ReasonUnsafeValue, false
 				}
 				out = append(out, '(')
@@ -134,12 +150,20 @@ func isSpaceByte(c byte) bool {
 }
 
 func isSeparatorByte(c byte) bool {
-	return isSpaceByte(c) || c == '.' || c == ',' || c == '+' || c == '%' || c == '#' || c == '/'
+	return isSpaceByte(c) || c == '.' || c == ',' || c == '+' || c == '%'
+}
+
+func hexDigits(text string) int {
+	count := 0
+	for count < len(text) && ('0' <= text[count] && text[count] <= '9' || 'a' <= text[count]|0x20 && text[count]|0x20 <= 'f') {
+		count++
+	}
+	return count
 }
 
 func isArguments(inner string) bool {
 	for i := 0; i < len(inner); i++ {
-		if c := inner[i]; !isWordByte(c) && (!isSeparatorByte(c) || c == '#') {
+		if c := inner[i]; !isWordByte(c) && !isSeparatorByte(c) && c != '/' {
 			return false
 		}
 	}
@@ -148,12 +172,18 @@ func isArguments(inner string) bool {
 
 func isPlain(value string) bool {
 	for i := 0; i < len(value); i++ {
-		c := value[i]
-		if !isWordByte(c) && !isSpaceByte(c) && c != '.' && c != ',' && c != '+' && c != '%' {
+		if c := value[i]; !isWordByte(c) && !isSeparatorByte(c) {
 			return false
 		}
 	}
 	return true
+}
+
+func unquoted(value string) string {
+	if !strings.ContainsAny(value, `'"`) {
+		return value
+	}
+	return strings.NewReplacer(`'`, "", `"`, "").Replace(value)
 }
 
 func isFontFamily(value string) bool {
@@ -161,7 +191,7 @@ func isFontFamily(value string) bool {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
 		case r < 0x80 && isSpaceByte(byte(r)):
-		case strings.ContainsRune(`,-_.'"`, r):
+		case strings.ContainsRune(`,-_.`, r):
 		default:
 			return false
 		}

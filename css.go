@@ -14,8 +14,11 @@ type styleRule struct {
 }
 
 func parseDeclarations(block string) []declaration {
-	var declarations []declaration
 	block = stripComments(block)
+	if strings.TrimSpace(block) == "" {
+		return nil
+	}
+	declarations := make([]declaration, 0, strings.Count(block, ";")+1)
 	for block != "" {
 		piece := block
 		if end := indexOutsideQuotes(block, ";", true); end >= 0 {

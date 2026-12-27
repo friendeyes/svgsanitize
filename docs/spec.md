@@ -1,6 +1,6 @@
 # svgsanitize
 
-Status: decided, 2026-12-27. No open questions.
+Status: decided, 2026-12-27. Amended the same day after a security review. No open questions.
 
 ## What it is
 
@@ -38,7 +38,10 @@ func (s *Sanitizer) Check(input []byte) (Report, error)
 ### Report
 
 ```go
-type Report struct{ Removals []Removal }
+type Report struct {
+	Removals []Removal
+	Omitted  int // removals past MaxReportedRemovals, counted and not listed
+}
 
 type Removal struct {
 	Kind   Kind   // element, attribute, text, declaration, rule, instruction, doctype
@@ -58,7 +61,7 @@ type Removal struct {
 | `unsupported style`  | CSS that cannot be folded into an attribute                          |
 | `duplicate id`       | an `id` already taken by an earlier element                          |
 
-Removals come in document order. A name longer than 64 bytes is cut. Not reported, because nothing a person sees changes: comments, the XML declaration, namespace declarations, and the `class` and `style` attributes once folded.
+Removals come in document order. A name longer than 64 bytes is cut. A report lists at most `MaxReportedRemovals` removals, the first ones found; `Omitted` counts the rest, so a hostile file cannot make its report many times larger than itself. A name is text from the input: a caller that shows it escapes it like any other untrusted text. Not reported, because nothing a person sees changes: comments, the XML declaration, namespace declarations, and the `class` and `style` attributes once folded.
 
 ### Errors
 
@@ -83,6 +86,7 @@ Errors wrap these values with detail and are tested with `errors.Is`.
 | `MaxSelectors`        | 2 000   | more selectors across all `style` elements                         |
 | `MaxRenderedElements` | 100 000 | references that expand to more elements than this when drawn       |
 | `MaxReferenceDepth`   | 16      | a longer chain of references                                       |
+| `MaxReportedRemovals` | 1 000   | nothing: the report stops listing and counts the rest in `Omitted` |
 
 A zero or negative option takes its default. There is no way to switch a limit off.
 
@@ -123,10 +127,10 @@ Only attributes without a namespace that are on the list, plus `xlink:href` and 
 | id          | letters, digits and `_ - . :`                                                                    | `id`                                                                 |
 | reference   | `#` and an id                                                                                    | `href`, `xlink:href`                                                 |
 | transform   | plain tokens and the functions `matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`        | `transform`, `gradientTransform`, `patternTransform`                 |
-| colour      | plain tokens, `#`, `/` and the functions `rgb`, `rgba`, `hsl`, `hsla`                            | `color`, `stop-color`, `flood-color`, `lighting-color`               |
+| colour      | plain tokens, a hex colour of 3, 4, 6 or 8 digits, and the functions `rgb`, `rgba`, `hsl`, `hsla` | `color`, `stop-color`, `flood-color`, `lighting-color`               |
 | paint       | a colour, or `url(#id)`                                                                          | `fill`, `stroke`                                                     |
 | local URL   | plain tokens, or `url(#id)`                                                                      | `clip-path`, `mask`, `filter`, `marker-start`, `marker-mid`, `marker-end` |
-| font family | letters, digits, whitespace and `, - _ . ' "`                                                    | `font-family`                                                        |
+| font family | letters, digits, whitespace and `, - _ .`; the quotes around a name are not written              | `font-family`                                                        |
 | text        | anything; it is escaped when written                                                             | `aria-label`                                                         |
 | space       | `default` or `preserve`                                                                          | `xml:space`                                                          |
 
@@ -134,12 +138,16 @@ The full lists are in `allow.go`, which is the only place they are written.
 
 - Links. `href` and `xlink:href` are kept only on `use`, `linearGradient`, `radialGradient`, `pattern` and `textPath`, and only when the value is `#id`. Schemes are never inspected. Both spellings are read, `href` wins when both are present, and the output always writes `xlink:href`, which every renderer reads.
 - `url()` is only ever written back as `url(#id)`. Quotes and spaces inside it are not copied.
-- A function that is not named above, a backslash, a quote outside `font-family`, or any other character makes the whole attribute unsafe, and it is left out.
+- `#` is read only as the start of a hex colour, and `/` only between the arguments of a function. So `mask="#m"`, which some renderers read as a reference, is unsafe.
+- No quote reaches an attribute other than `aria-label`. `font-family` loses the quotes around its names, since some renderers pass the value on to another language.
+- A function that is not named above, a backslash, a quote, or any other character makes the whole attribute unsafe, and it is left out.
 - Event handlers, `xml:base`, and every attribute of another namespace are simply not on the list.
 
 ### Text
 
-Text is kept inside `text`, `tspan`, `textPath`, `title` and `desc`, and escaped when written. Elsewhere whitespace is kept as it is, and any other text is left out and reported.
+Text is kept inside `text`, `tspan`, `textPath`, `title` and `desc`, and escaped when written. Elsewhere whitespace is kept as it is, and any other text is left out and reported. Empty text, such as an empty CDATA section, is not kept.
+
+`title` and `desc` hold only text. An element inside one is left out and reported: an HTML parser reads their content by its own rules, and a `title` in there would swallow the page that carries the drawing inline.
 
 ## CSS
 
@@ -153,6 +161,7 @@ CSS never reaches the output. What it says is folded into presentation attribute
 - A declaration is folded when its property is a presentation attribute on the list and its value passes the check of that attribute's kind. `transform`, `mix-blend-mode` and other properties that have no presentation attribute, or another syntax as one, are left out and reported.
 - The winner for each property on each element follows the cascade: an important declaration in a `style` attribute, then an important one in a rule, then a `style` attribute, then rules by specificity (id, class, element, `*`) and by order, then the presentation attribute already on the element.
 - A declaration that was left out does not take part. The next one in line wins.
+- A rule for `a` lands on what the link is written as. A rule for `g` or `tspan` does not land on a link.
 - A folded value replaces the attribute where it stood. New attributes are added after the existing ones, in alphabetical order.
 
 Because no CSS is ever written, how this reader splits a stylesheet can cost fidelity but not safety: a value only reaches the output as an attribute that passed its check.
@@ -163,6 +172,11 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - When two elements carry the same `id`, the first keeps it. The others lose the attribute, reported.
 - Every reference, a link or a `url(#id)`, is an edge between elements. A cycle through these edges and the document tree is refused: an element that draws itself, directly or through others, has no drawing.
 - The number of elements a renderer would draw once every reference is followed is counted. Above `MaxRenderedElements` the document is refused. This stops a small file that doubles itself at every level.
+- `fill`, `stroke` and the three marker properties are inherited, so they are followed where they are drawn, not where they are written. Every element that can be painted (`svg`, `g`, `symbol`, `use`, `switch`, the shapes and the text elements) draws the paint servers it inherits, once each. A `path`, `line`, `polyline` or `polygon` draws its start and end markers once and its middle marker once per vertex, counted from above: every number and every command letter of `d` or `points` is taken as a vertex.
+- What a `use` draws inherits from the `use`. So the `use` is charged the paint servers and markers it inherits once more for every element behind it that takes them.
+- A value replaces what is inherited only when it is exactly `none`, `currentColor`, a hex colour of 3 or 6 digits, or one `url(#id)`. Any other value may be invalid to a renderer, which then falls back to the inherited one, so both are counted.
+- `context-fill` and `context-stroke` take the paint of the element that draws a marker or a `use`. When what is drawn holds one of them, each of its elements is counted twice more for every paint server of that element.
+- These counts are upper bounds. A drawing close to the limit can be refused although a renderer would draw less.
 - A chain of references longer than `MaxReferenceDepth` is refused.
 
 ## Writing
@@ -171,6 +185,7 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - No XML declaration, no DOCTYPE, no comment, no processing instruction, no prefix other than `xlink:` and `xml:`.
 - Attributes keep the order they had. In an attribute value, a tab or a line break is written as a space. In text, a carriage return is written as a line feed.
 - An element with nothing inside is written self-closed.
+- In an attribute value both quotes are written as character references, so a caller that swaps the quotes around an attribute cannot end it early.
 - The output is never longer than `MaxInputBytes`. Folding styles and escaping text can make a document grow; one that would grow past the limit is refused. So what was stored can always be sanitized again.
 - Sanitizing the output again returns the same bytes and an empty report.
 
@@ -201,6 +216,13 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - E13. `url()` with quotes, spaces or upper case is written as `url(#id)`.
 - E14. A link around shapes becomes a `g`, a link inside text becomes a `tspan`; both keep what they wrap and lose the `href`.
 - E15. `var()` with a fallback gives the fallback, nested or not; without one the value is left out.
+- E16. An element inside `title` or `desc` is left out; the text around it stays.
+- E17. An empty CDATA section leaves nothing, and the element is written self-closed.
+- E18. An apostrophe in an attribute is written as `&#39;`.
+- E19. `mask="#m"`, `fill="#zz"` and a `/` outside a function are unsafe values.
+- E20. `font-family` comes out without quotes.
+- E21. A rule for `a` lands on the `g` or `tspan` the link becomes.
+- E22. A report past `MaxReportedRemovals` lists that many and counts the rest.
 
 ## Failure modes
 
@@ -209,16 +231,16 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - F3. A DOCTYPE with an internal subset, which is where entity bombs and external entities are declared: `ErrEntities`.
 - F4. A root that is not `svg` in the SVG namespace, or an empty input: `ErrNotSVG`.
 - F5. More elements, deeper nesting, a longer attribute or style value, more selectors than the limits, or a document longer than `MaxInputBytes` once rewritten: `ErrTooComplex`.
-- F6. A reference cycle, references that expand past `MaxRenderedElements`, or a chain longer than `MaxReferenceDepth`: `ErrTooComplex`.
+- F6. A reference cycle, references that expand past `MaxRenderedElements`, or a chain longer than `MaxReferenceDepth`: `ErrTooComplex`. Inherited paint servers and markers count: a pattern on a group is drawn by every shape in it, a marker at every vertex, and a group painted with a pattern it contains is a cycle.
 - F7. No input makes the library panic, and every output it returns holds only names on the lists.
 
 ## Load
 
 - The library does no I/O, starts no goroutine and keeps no state between calls.
-- Work and memory must grow in step with the input, never faster. Four places could break that, and each has its own guard: the cascade (one merged entry per selector, capped by `MaxSelectors`), references (counted, not followed), attribute checks (one pass per value), and the output (a rule such as `*{...}` lands on every element, so the cascade and the writer both stop once the document is past `MaxInputBytes`).
-- The report holds one entry per thing left out, so it grows with the input and no faster.
+- Work and memory must grow in step with the input, never faster. Four places could break that, and each has its own guard: the cascade (a rule keeps one declaration per property before it is merged into its selectors, and each selector keeps one entry per property, so the work is the declarations plus the selectors times the properties), references (counted, not followed), attribute checks (one pass per value), and the output (a rule such as `*{...}` lands on every element, so the cascade and the writer both stop once the document is past `MaxInputBytes`).
+- The report holds one entry per thing left out, up to `MaxReportedRemovals`. An entry is many times larger than the two bytes that can cause it, which is why the list is capped.
 - At a thousand times today's input the byte limit refuses the document before any work is done. A caller that raises the limits pays in proportion.
-- Benchmarks in `bench_test.go` measure an ordinary document, the worst case for the cascade, a rule that lands on every element, a reference bomb and an entity bomb. A number is quoted only once it was measured.
+- Benchmarks in `bench_test.go` measure an ordinary document, many classes on many elements, one rule with many selectors and declarations, a rule that lands on every element, a reference bomb and an entity bomb. A number is quoted only once it was measured.
 
 ## Out of scope
 
@@ -233,9 +255,10 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 
 ## Tests
 
-Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `payloads_test.go`, `limits_test.go` and `fuzz_test.go`:
+Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `payloads_test.go`, `limits_test.go`, `findings_test.go` and `fuzz_test.go`:
 
 - a corpus of known SVG attack payloads, each asserted gone (U4, F3);
 - sanitizing twice equals sanitizing once, on the corpus and the samples (U7);
 - every element and attribute name in any output is on the list, on the corpus and under native fuzzing of the whole path (F7);
-- entity and reference bombs stop at the limits (F3, F6), with benchmarks that time them.
+- entity and reference bombs stop at the limits (F3, F6), with benchmarks that time them;
+- what a security review got through, each case first as a failing test: inherited paint and marker bombs, cycles through inheritance, a style rule that multiplied the work, and E16 to E22.

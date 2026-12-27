@@ -75,6 +75,8 @@ func escape(out *bytes.Buffer, text string, inAttribute bool) {
 			replacement = "&gt;"
 		case r == '"' && inAttribute:
 			replacement = "&quot;"
+		case r == '\'' && inAttribute:
+			replacement = "&#39;"
 		case inAttribute && (r == '\t' || r == '\n' || r == '\r'):
 			replacement = " "
 		case r == '\r':

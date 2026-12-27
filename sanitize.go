@@ -23,7 +23,8 @@ var (
 )
 
 // Options are the limits a Sanitizer enforces. A zero or negative field takes
-// its default. A document over a limit is refused, never cut.
+// its default. A document over a limit is refused, never cut. The one limit
+// that refuses nothing is MaxReportedRemovals, which shortens the report.
 type Options struct {
 	// MaxInputBytes is the longest input read. Default 1 MiB.
 	MaxInputBytes int
@@ -36,10 +37,14 @@ type Options struct {
 	// MaxSelectors is the most selectors across all style elements. Default 2 000.
 	MaxSelectors int
 	// MaxRenderedElements is the most elements a renderer would draw once every
-	// reference inside the document is followed. Default 100 000.
+	// reference inside the document is followed, inherited paint and markers
+	// included. Default 100 000.
 	MaxRenderedElements int
 	// MaxReferenceDepth is the longest chain of references. Default 16.
 	MaxReferenceDepth int
+	// MaxReportedRemovals is the most removals a Report lists. The rest are
+	// counted in Report.Omitted. Default 1 000.
+	MaxReportedRemovals int
 }
 
 // Sanitizer sanitizes documents within its limits. It is safe for concurrent use.
@@ -57,6 +62,7 @@ func New(options Options) *Sanitizer {
 		MaxSelectors:        positiveOr(options.MaxSelectors, 2_000),
 		MaxRenderedElements: positiveOr(options.MaxRenderedElements, 100_000),
 		MaxReferenceDepth:   positiveOr(options.MaxReferenceDepth, 16),
+		MaxReportedRemovals: positiveOr(options.MaxReportedRemovals, 1_000),
 	}}
 }
 

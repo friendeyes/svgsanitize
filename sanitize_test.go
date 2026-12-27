@@ -225,11 +225,13 @@ func TestWritesMarkupInsideCDATAAsText(t *testing.T) {
 
 func TestWritesEveryLocalURLTheSameWay(t *testing.T) {
 	cases := map[string]string{
-		`<rect fill="URL( '#g' )"/>`:           `<rect fill="url(#g)"/>`,
-		`<rect fill='url("#g") #fff'/>`:        `<rect fill="url(#g) #fff"/>`,
-		`<rect clip-path="url(  #c  )"/>`:      `<rect clip-path="url(#c)"/>`,
-		`<rect style="mask: url('#m')"/>`:      `<rect mask="url(#m)"/>`,
-		`<rect marker-end="url(#arrow.1:2)"/>`: `<rect marker-end="url(#arrow.1:2)"/>`,
+		`<rect fill="URL( '#g' )"/>`:                                            `<rect fill="url(#g)"/>`,
+		`<rect fill='url("#g") #fff'/>`:                                         `<rect fill="url(#g) #fff"/>`,
+		`<rect clip-path="url(  #c  )"/>`:                                       `<rect clip-path="url(#c)"/>`,
+		`<rect style="mask: url('#m')"/>`:                                       `<rect mask="url(#m)"/>`,
+		`<rect marker-end="url(#arrow.1:2)"/>`:                                  `<rect marker-end="url(#arrow.1:2)"/>`,
+		`<rect fill="#FfF8" stroke="rgb(0 0 0 / 50%)"/>`:                        `<rect fill="#FfF8" stroke="rgb(0 0 0 / 50%)"/>`,
+		`<text font-family="'Helvetica Neue', &quot;Arial&quot;, sans-serif"/>`: `<text font-family="Helvetica Neue, Arial, sans-serif"/>`,
 	}
 	for body, want := range cases {
 		output, report := sanitize(t, given(body))
@@ -255,6 +257,12 @@ func TestDropsAValueThatIsNotMadeOfItsTokens(t *testing.T) {
 		`<use xlink:href="#a b"/>`:                  "attribute href: unsafe value",
 		`<use xlink:href="other.svg#a"/>`:           "attribute href: external reference",
 		`<rect filter="url(other.svg#f)"/>`:         "attribute filter: external reference",
+		`<rect mask="#m"/>`:                         "attribute mask: unsafe value",
+		`<rect marker-mid="#m"/>`:                   "attribute marker-mid: unsafe value",
+		`<rect clip-path="a/b"/>`:                   "attribute clip-path: unsafe value",
+		`<rect fill="#zz"/>`:                        "attribute fill: unsafe value",
+		`<rect fill="#12345"/>`:                     "attribute fill: unsafe value",
+		`<rect transform="#fff"/>`:                  "attribute transform: unsafe value",
 		`<rect font-family="x&quot;, url(http:)"/>`: "attribute font-family: unsafe value",
 	}
 	for body, want := range cases {

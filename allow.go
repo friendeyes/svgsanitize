@@ -45,6 +45,16 @@ var allowedElements = setOf(
 
 var textElements = setOf("text", "tspan", "textPath", "title", "desc")
 
+var textOnlyElements = setOf("title", "desc")
+
+var paintedElements = setOf(
+	"svg", "g", "symbol", "use", "switch",
+	"path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+	"text", "tspan", "textPath",
+)
+
+var markedElements = setOf("path", "line", "polyline", "polygon")
+
 var linkElements = setOf("use", "linearGradient", "radialGradient", "pattern", "textPath")
 
 var plainAttributes = []string{

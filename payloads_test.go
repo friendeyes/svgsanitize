@@ -173,6 +173,10 @@ var bypassAttempts = []struct {
 	{"handler on an element behind a second SVG prefix", `<svg ` + svgNS + ` xmlns:svg="http://www.w3.org/2000/svg"><svg:rect onclick="alert(1)" width="1"/></svg>`, only(`<rect width="1"/>`), nil},
 	{"control character by reference", `<svg ` + svgNS + `><title>a&#0;b</title></svg>`, "", ErrMalformed},
 	{"direction override and C1 characters in text", "<svg " + svgNS + "><title>a\u202Eb\u0085c</title></svg>", only("<title>a\u202Eb\u0085c</title>"), nil},
+	{"empty CDATA in a group", `<svg ` + svgNS + `><g><![CDATA[]]></g><text><![CDATA[]]></text><![CDATA[]]></svg>`, only(`<g/><text/>`), nil},
+	{"link attribute in another case", `<svg ` + svgNS + ` xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:HrEf="http://evil.example/a.svg#a"/></svg>`, only(`<use/>`), nil},
+	{"XInclude of a local file", `<svg ` + svgNS + `><xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="/etc/passwd" parse="text"/></svg>`, only(``), nil},
+	{"stream wrapper in a font family", `<svg ` + svgNS + `><text font-family="phar:///tmp/x">t</text></svg>`, only(`<text>t</text>`), nil},
 	{"var with an outside fallback in an attribute", `<svg ` + svgNS + `><rect fill="var(--x, url(http://evil.example/))"/></svg>`, only(`<rect/>`), nil},
 	{"link with a script address around a shape", `<svg ` + svgNS + `><a href="javascript:alert(1)" onclick="alert(2)"><rect width="1"/></a></svg>`, only(`<g><rect width="1"/></g>`), nil},
 }

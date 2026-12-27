@@ -38,6 +38,8 @@ func (d *document) styleIndex(limits Options) (*styleIndex, error) {
 	}
 	selectors := 0
 	order := uint64(0)
+	perProperty := make([]winner, len(properties))
+	var declared []winner
 	for _, sheet := range d.sheets {
 		rules, skipped := parseStyleSheet(sheet.text)
 		for _, name := range skipped {
@@ -48,7 +50,7 @@ func (d *document) styleIndex(limits Options) (*styleIndex, error) {
 			if selectors > limits.MaxSelectors {
 				return nil, tooComplex("more than %d style selectors", limits.MaxSelectors)
 			}
-			var declared []winner
+			clear(perProperty)
 			for _, declaration := range rule.declarations {
 				if len(declaration.value) > limits.MaxAttributeBytes {
 					return nil, tooComplex("style value longer than %d bytes", limits.MaxAttributeBytes)
@@ -63,7 +65,15 @@ func (d *document) styleIndex(limits Options) (*styleIndex, error) {
 				if declaration.important {
 					rank |= rankImportant
 				}
-				declared = append(declared, winner{property, value, rank})
+				if rank > perProperty[property].rank {
+					perProperty[property] = winner{property, value, rank}
+				}
+			}
+			declared = declared[:0]
+			for _, kept := range perProperty {
+				if kept.rank != 0 {
+					declared = append(declared, kept)
+				}
 			}
 			for _, selector := range rule.selectors {
 				selector = strings.TrimSpace(selector)
@@ -96,17 +106,23 @@ func (x *styleIndex) add(selector string, declared []winner) bool {
 }
 
 func merge(winners, declared []winner, specificity uint64) []winner {
+	merged := make([]winner, 0, len(winners)+len(declared))
+	next := 0
 	for _, candidate := range declared {
 		candidate.rank |= specificity << specificityShift
-		at := slices.IndexFunc(winners, func(w winner) bool { return w.property == candidate.property })
-		switch {
-		case at < 0:
-			winners = append(winners, candidate)
-		case candidate.rank > winners[at].rank:
-			winners[at] = candidate
+		for next < len(winners) && winners[next].property < candidate.property {
+			merged = append(merged, winners[next])
+			next++
 		}
+		if next < len(winners) && winners[next].property == candidate.property {
+			if winners[next].rank > candidate.rank {
+				candidate = winners[next]
+			}
+			next++
+		}
+		merged = append(merged, candidate)
 	}
-	return winners
+	return append(merged, winners[next:]...)
 }
 
 func cleanDeclaration(d declaration) (int, string, Reason, bool) {
@@ -181,7 +197,7 @@ func (f *folder) clean(n *node) {
 func (f *folder) cascade(n *node) {
 	clear(f.best)
 	f.consider(f.index.universal)
-	f.consider(f.index.byElement[n.name])
+	f.consider(f.index.byElement[n.styledAs])
 	slices.Sort(n.classes)
 	for _, class := range slices.Compact(n.classes) {
 		f.consider(f.index.byClass[class])
