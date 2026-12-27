@@ -16,7 +16,7 @@ A page on GitHub Pages where a visitor pastes an SVG and sees at once what the l
 
 - PE1. Empty input: the empty state, nothing runs.
 - PE2. Typing: the page waits 300 ms after the last change. Only the result of the latest input is shown; one run is in the worker at a time.
-- PE3. A paste or a drop over 2 MiB is refused before it reaches the box. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
+- PE3. A paste or a drop over 2 MiB is refused before it reaches the box, and the box itself holds at most 2 MiB. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
 - PE4. A report of 1 000 rows scrolls inside its own region, and so does a long output.
 - PE5. A drawing with no size, or a white one: the preview is a fixed box on a checkerboard, the drawing scaled to fit.
 - PE6. The box always holds text, so the input is always UTF-8. Other encodings cannot be tried here.
@@ -70,10 +70,10 @@ In Chromium, Firefox and WebKit:
 
 - every hostile example: no script runs, no dialog opens, no request leaves the origin, nothing from the input is in the page as markup (P1, P2);
 - the report table, row by row (P1); a refused document (P4); both options (P3); the clean example;
-- typing and emptying the box (PE1, PE2); the paste limit (PE3);
+- typing and emptying the box (PE1, PE2); the paste limit, the box's own limit and the library's refusal under it (PE3). The paste test builds its own paste event, which WebKit does not allow, so it runs in Chromium and Firefox;
 - a worker that does not answer is stopped after 5 seconds and the page recovers (PF2); a WebAssembly that does not load, and "Try again" (PF1);
 - the policy stops an inline script and an outside image;
 - an example opened on its own is served as text;
 - WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
 - nothing spills sideways at 375, 768 and 1 280 pixels, in light and in dark;
-- the keyboard reaches every control in order, with a visible focus.
+- the keyboard reaches every control in order, with a visible focus. Not in WebKit, where Tab skips buttons unless a system setting is on.

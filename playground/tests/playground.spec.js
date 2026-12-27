@@ -192,12 +192,27 @@ test("a paste over 2 MiB is refused before it reaches the box", async ({ page, b
   expect(await page.locator("#input").inputValue()).toBe("");
 });
 
-test("an input over 2 MiB that reaches the box anyway is not run", async ({ page }) => {
+test("the box holds at most 2 MiB, and the library refuses what is over its own limit", async ({ page }) => {
+  await open(page);
+
+  await page.locator("#input").fill("<svg>" + "a".repeat(2 * 1024 * 1024));
+
+  expect(await page.locator("#input").evaluate((input) => input.value.length)).toBe(2 * 1024 * 1024);
+  await expect(page.locator("#status")).toHaveText(
+    "Refused: svgsanitize: input is larger than the limit of 1048576 bytes",
+  );
+  await expect(page.locator("#result")).toBeHidden();
+});
+
+test("an input over 2 MiB put in the box by a script is not run", async ({ page }) => {
   await open(page);
   await pick(page, "Script and onload");
   await expect(page.locator("#result")).toBeVisible();
 
-  await page.locator("#input").fill("<svg>" + "a".repeat(2 * 1024 * 1024));
+  await page.locator("#input").evaluate((input) => {
+    input.value = "<svg>" + "a".repeat(2 * 1024 * 1024);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 
   await expect(page.locator("#status")).toHaveText("That is more than the 2 MiB this page takes.");
   await expect(page.locator("#result")).toBeHidden();
