@@ -17,7 +17,7 @@ func render(d *document, limit int) ([]byte, error) {
 		w.out.WriteString(` xmlns:xlink="` + xlinkNamespace + `"`)
 	}
 	if !w.rest(d.root) {
-		return nil, tooComplex("document longer than %d bytes once rewritten", limit)
+		return nil, tooLong(limit)
 	}
 	return w.out.Bytes(), nil
 }

@@ -210,7 +210,7 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 ## Load
 
 - The library does no I/O, starts no goroutine and keeps no state between calls.
-- Work and memory must grow in step with the input, never faster. Four places could break that, and each has its own guard: the cascade (one merged entry per selector, capped by `MaxSelectors`), references (counted, not followed), attribute checks (one pass per value), and the output (a rule such as `*{...}` lands on every element, so writing stops at `MaxInputBytes`).
+- Work and memory must grow in step with the input, never faster. Four places could break that, and each has its own guard: the cascade (one merged entry per selector, capped by `MaxSelectors`), references (counted, not followed), attribute checks (one pass per value), and the output (a rule such as `*{...}` lands on every element, so the cascade and the writer both stop once the document is past `MaxInputBytes`).
 - The report holds one entry per thing left out, so it grows with the input and no faster.
 - At a thousand times today's input the byte limit refuses the document before any work is done. A caller that raises the limits pays in proportion.
 - Benchmarks in `bench_test.go` measure an ordinary document, the worst case for the cascade, a rule that lands on every element, a reference bomb and an entity bomb. A number is quoted only once it was measured.

@@ -128,22 +128,31 @@ type folder struct {
 	document *document
 	index    *styleIndex
 	best     []styled
+	added    int
+	limit    int
 }
 
-func (d *document) fold(index *styleIndex) {
-	f := &folder{document: d, index: index, best: make([]styled, len(properties))}
-	f.visit(d.root)
+func (d *document) fold(index *styleIndex, limit int) error {
+	f := &folder{document: d, index: index, best: make([]styled, len(properties)), limit: limit}
+	return f.visit(d.root)
 }
 
-func (f *folder) visit(n *node) {
+func (f *folder) visit(n *node) error {
 	f.clean(n)
 	f.cascade(n)
+	if f.added > f.limit {
+		return tooLong(f.limit)
+	}
 	n.classes, n.style = nil, ""
 	for _, c := range n.children {
-		if c.element != nil {
-			f.visit(c.element)
+		if c.element == nil {
+			continue
+		}
+		if err := f.visit(c.element); err != nil {
+			return err
 		}
 	}
+	return nil
 }
 
 func (f *folder) clean(n *node) {
@@ -190,9 +199,14 @@ func (f *folder) cascade(n *node) {
 		f.consider([]winner{{property, value, rank}})
 	}
 	for property, best := range f.best {
-		if best.set {
-			n.set(properties[property].name, best.value)
+		if !best.set {
+			continue
 		}
+		name := properties[property].name
+		if _, present := n.attr(name); !present {
+			f.added += len(` =""`) + len(name) + len(best.value)
+		}
+		n.set(name, best.value)
 	}
 }
 

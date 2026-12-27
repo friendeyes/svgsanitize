@@ -73,6 +73,20 @@ The lists are in [`allow.go`](allow.go). The full rules are in [`docs/spec.md`](
 
 A reference cycle is refused at any size.
 
+## Measured
+
+One core of a Ryzen 7 4800H laptop, Go 1.27, `go test -bench`, each benchmark alone, five runs or more:
+
+| Document                                                       | Size   | Time            | Memory |
+| -------------------------------------------------------------- | ------ | --------------- | ------ |
+| an ordinary export, 4 000 paths styled by two classes          | 374 KB | 18 to 23 ms     | 5.4 MB |
+| worst case for the cascade, 2 000 classes on each of 60 groups | 731 KB | 41 to 58 ms     | 5.3 MB |
+| `*{...}` on 9 000 elements, refused for its rewritten length   | 37 KB  | 12 to 15 ms     | 9.2 MB |
+| a reference bomb, twelve levels of ten `use` each, refused     | 3 KB   | 0.26 to 0.33 ms | 73 KB  |
+| an entity bomb, refused at the DOCTYPE                         | 0.3 KB | about 4 µs      | 1 KB   |
+
+The benchmarks are in [`bench_test.go`](bench_test.go).
+
 ## What it does not do
 
 - It does not render, rasterize, minify or convert.

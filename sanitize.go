@@ -91,7 +91,9 @@ func (s *Sanitizer) Sanitize(input []byte) ([]byte, Report, error) {
 	if err != nil {
 		return nil, Report{}, err
 	}
-	parsed.fold(styles)
+	if err := parsed.fold(styles, s.limits.MaxInputBytes); err != nil {
+		return nil, Report{}, err
+	}
 	if err := checkReferences(parsed.root, parsed.identify(), s.limits); err != nil {
 		return nil, Report{}, err
 	}
@@ -120,6 +122,10 @@ func positiveOr(value, fallback int) int {
 
 func tooComplex(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", ErrTooComplex, fmt.Sprintf(format, arguments...))
+}
+
+func tooLong(limit int) error {
+	return tooComplex("document longer than %d bytes once rewritten", limit)
 }
 
 func malformed(detail string) error {
