@@ -6,92 +6,14 @@ package svgsanitize
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"hash/crc32"
-	"image"
-	"image/gif"
-	"image/jpeg"
-	"image/png"
-	"io"
 	"slices"
 	"strings"
 	"testing"
 )
 
 var withImages = Options{AllowRasterImages: true}
-
-func pngOf(width, height int) []byte {
-	var out bytes.Buffer
-	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, width, height))); err != nil {
-		panic(err)
-	}
-	return out.Bytes()
-}
-
-func jpegOf(width, height int) []byte {
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, image.NewGray(image.Rect(0, 0, width, height)), nil); err != nil {
-		panic(err)
-	}
-	return out.Bytes()
-}
-
-func gifOf(width, height int) []byte {
-	var out bytes.Buffer
-	if err := gif.Encode(&out, image.NewGray(image.Rect(0, 0, width, height)), nil); err != nil {
-		panic(err)
-	}
-	return out.Bytes()
-}
-
-func pngChunk(kind string, data []byte) []byte {
-	chunk := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
-	chunk = append(chunk, kind...)
-	chunk = append(chunk, data...)
-	return binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(chunk[4:]))
-}
-
-func pngHeader(width, height uint32) []byte {
-	header := make([]byte, 13)
-	binary.BigEndian.PutUint32(header[0:], width)
-	binary.BigEndian.PutUint32(header[4:], height)
-	header[8], header[9] = 8, 2
-	return slices.Concat([]byte("\x89PNG\r\n\x1a\n"), pngChunk("IHDR", header), pngChunk("IEND", nil))
-}
-
-func sized(content []byte, length int) []byte {
-	if len(content) > length {
-		panic("the content is already longer")
-	}
-	return append(slices.Clone(content), make([]byte, length-len(content))...)
-}
-
-func dataURI(mediaType string, content []byte) string {
-	return "data:" + mediaType + ";base64," + base64.StdEncoding.EncodeToString(content)
-}
-
-func picture(link string) string {
-	return `<image width="8" height="8" xlink:href="` + link + `"/>`
-}
-
-func isCanonicalRaster(link string) bool {
-	readers := map[string]func(io.Reader) (image.Config, error){"image/png": png.DecodeConfig, "image/jpeg": jpeg.DecodeConfig}
-	for mediaType, read := range readers {
-		payload, found := strings.CutPrefix(link, "data:"+mediaType+";base64,")
-		if !found {
-			continue
-		}
-		content, err := base64.StdEncoding.Strict().DecodeString(payload)
-		if err != nil || base64.StdEncoding.EncodeToString(content) != payload {
-			return false
-		}
-		config, err := read(bytes.NewReader(content))
-		return err == nil && config.Width > 0 && config.Height > 0
-	}
-	return false
-}
 
 func embedded(t *testing.T, output string) []byte {
 	t.Helper()
@@ -540,17 +462,6 @@ func TestCountsThePixelsImagesDraw(t *testing.T) {
 			t.Errorf("a higher limit refused: %v", err)
 		}
 	})
-}
-
-func largestJPEG() []byte {
-	content := jpegOf(1, 1)
-	frame := bytes.Index(content, []byte{0xFF, 0xC0})
-	if frame < 0 {
-		panic("no frame header in the JPEG")
-	}
-	binary.BigEndian.PutUint16(content[frame+5:], 0xFFFF)
-	binary.BigEndian.PutUint16(content[frame+7:], 0xFFFF)
-	return content
 }
 
 func rasterSamples() []string {

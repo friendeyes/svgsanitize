@@ -345,7 +345,7 @@ SVG copied out of an HTML page comes without `xmlns`, and with `xlink:href` whos
 
 ## Tests
 
-Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `payloads_test.go`, `limits_test.go`, `findings_test.go`, `image_test.go`, `namespace_test.go` and `fuzz_test.go`:
+Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `attacks_test.go`, `limits_test.go`, `regressions_test.go`, `image_test.go`, `namespace_test.go`, `exports_test.go` and `fuzz_test.go`:
 
 - a corpus of known SVG attack payloads, each asserted gone (U4, F3);
 - sanitizing twice equals sanitizing once, on the corpus and the samples (U7);
@@ -355,4 +355,6 @@ Each scenario above has a test named after what it checks, in `sanitize_test.go`
 - images that must be left out, each with its reason, and images over a limit (U8, E23 to E26, F8 to F10);
 - script, handlers and `foreignObject` in a document with no namespace, prefixed elements and mixed namespaces (U9, E27 to E29, F11);
 - sanitizing twice with the same options, on every sample of both options (U7);
-- one fuzz target for each option and one for both. With an option on, the output must hold only names on the lists, every image in it must be a PNG or a JPEG in the canonical form, and a second pass must change nothing. A document that the option does not concern must come back exactly as it does without the option (U10, E29).
+- one fuzz target for each option and one for both. With an option on, the output must hold only names on the lists, every image in it must be a PNG or a JPEG in the canonical form, and a second pass must change nothing. A document that the option does not concern must come back exactly as it does without the option (U10, E29);
+- files written by real tools, in `testdata/exports`, each beside the output and the list of what was left out that it should give, with the default and with every option. A result that changes fails the test (U1, U2, U8);
+- the inputs the fuzzer found that reach code the seeds do not, in `testdata/fuzz`. They run as ordinary cases on every test run, and a fuzz run starts from them.
