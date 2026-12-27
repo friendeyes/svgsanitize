@@ -293,6 +293,15 @@ td {
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
+}
+
+th,
+td:first-child {
+  white-space: nowrap;
+}
+
+td:nth-child(2) {
+  min-width: 8rem;
   overflow-wrap: anywhere;
 }
 

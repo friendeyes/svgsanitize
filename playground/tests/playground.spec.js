@@ -341,6 +341,11 @@ for (const scheme of ["light", "dark"]) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       await page.screenshot({ fullPage: true, path: test.info().outputPath(`page-${scheme}-${width}.png`) });
+      const headingHeights = await page
+        .locator("#report th")
+        .evaluateAll((headings) => headings.map((heading) => heading.getBoundingClientRect().height));
+      const oneLine = await page.locator("#summary").evaluate((line) => line.getBoundingClientRect().height);
+      expect(Math.max(...headingHeights)).toBeLessThan(2 * oneLine);
       expect(spill).toBeLessThanOrEqual(0);
     });
   }
