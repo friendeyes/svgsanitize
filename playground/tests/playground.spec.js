@@ -192,6 +192,18 @@ test("a paste over 2 MiB is refused before it reaches the box", async ({ page, b
   expect(await page.locator("#input").inputValue()).toBe("");
 });
 
+test("a megabyte in one word is sanitized and shown", async ({ page }) => {
+  await open(page);
+  const word = "a".repeat(1_000_000);
+
+  await page.locator("#input").fill(`<svg xmlns="http://www.w3.org/2000/svg"><text>${word}</text></svg>`);
+
+  await expect(page.locator("#status")).toHaveText("Sanitized. Nothing was left out.");
+  expect(await page.locator("#output").evaluate((output) => output.textContent.length)).toBe(1_000_059);
+  await page.getByLabel("AllowRasterImages").check();
+  await expect(page.getByLabel("AllowRasterImages")).toBeChecked();
+});
+
 test("the box holds at most 2 MiB, and the library refuses what is over its own limit", async ({ page }) => {
   await open(page);
 
