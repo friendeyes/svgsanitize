@@ -1,5 +1,8 @@
 # svgsanitize
 
+by [friendeyes](https://friendeyes.com/)
+
+[![Playground](https://img.shields.io/badge/playground-try%20it-ffe100?labelColor=000000)](https://svgsanitize.friendeyes.com/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/friendeyes/svgsanitize.svg)](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
 [![CI](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/tag/friendeyes/svgsanitize?sort=semver&label=release)](https://github.com/friendeyes/svgsanitize/tags)
@@ -8,6 +11,8 @@
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 
 **Make an uploaded SVG safe to store, serve and render. One function call, Go standard library only.**
+
+[![The svgsanitize playground: a hostile SVG on the left, what comes out and what was left out on the right](playground/screenshot.png)](https://svgsanitize.friendeyes.com/)
 
 **[Try it in your browser](https://svgsanitize.friendeyes.com/):** paste an SVG and see what comes out and what was left out. It runs on your machine, as WebAssembly; nothing is uploaded.
 
