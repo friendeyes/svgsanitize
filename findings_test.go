@@ -133,7 +133,7 @@ func TestAStyleRuleDoesNotMultiplyTheWork(t *testing.T) {
 	if _, _, err := Sanitize(document); err != nil {
 		t.Fatalf("refused: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
+	if elapsed := time.Since(start); elapsed > raceDetectorSlowdown*time.Second {
 		t.Errorf("%d bytes of one style rule took %v", len(document), elapsed)
 	}
 }
