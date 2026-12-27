@@ -244,7 +244,7 @@ The third row took 8.8 to 9.2 seconds before a security review found it. The ben
 
 The promise is narrow on purpose: the output holds only names on the lists, no script, no handler, no CSS and no reference outside itself, and the limits hold. A document that breaks that promise is a vulnerability.
 
-Report one through a private security advisory on this repository, not in a public issue. A short input and what came out is enough.
+Report one through a private security advisory on this repository, not in a public issue. A short input and what came out is enough. What counts, and which versions get a fix, is in [`SECURITY.md`](SECURITY.md).
 
 How it is tested:
 
