@@ -110,6 +110,7 @@ test("the yellow banner says what the page does, with its version", async ({ pag
   await expect(banner.locator("#version")).toHaveText(/^svgsanitize \S+$/);
   await expect(banner).toHaveCSS("background-color", "rgb(255, 225, 0)");
   await expect(banner).toHaveCSS("color", "rgb(0, 0, 0)");
+  expect(await banner.locator("a, button, img").count()).toBe(0);
   const box = await banner.boundingBox();
   const panes = await page.locator(".panes").boundingBox();
   expect(box.x).toBeCloseTo(panes.x, 0);
@@ -144,7 +145,6 @@ test("search engines and agents are told what the page is", async ({ page, reque
   const forAgents = await request.get("./llms.txt");
   expect(forAgents.headers()["content-type"]).toMatch(/^text\/plain/);
   expect(await forAgents.text()).toMatch(/^# svgsanitize\n\n> /);
-  expect(await banner.locator("a, button, img").count()).toBe(0);
 });
 
 test("the typeface is drawn from the page's own files", async ({ page }) => {
