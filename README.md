@@ -1,7 +1,6 @@
 # svgsanitize
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/friendeyes/svgsanitize.svg)](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
-[![Go Report Card](https://goreportcard.com/badge/github.com/friendeyes/svgsanitize)](https://goreportcard.com/report/github.com/friendeyes/svgsanitize)
 [![Release](https://img.shields.io/github/v/tag/friendeyes/svgsanitize?sort=semver&label=release)](https://github.com/friendeyes/svgsanitize/tags)
 [![Go 1.23+](https://img.shields.io/badge/go-1.23%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](go.mod)
