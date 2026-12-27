@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <style>
+    @import url("https://attacker.example/track.css");
+    .a { fill: url("https://attacker.example/paint.svg#p"); }
+  </style>
+  <image href="https://attacker.example/pixel.png" width="1" height="1"/>
+  <image xlink:href="file:///etc/passwd" width="1" height="1"/>
+  <use href="https://attacker.example/sprite.svg#icon"/>
+  <rect class="a" x="10" y="10" width="80" height="80" style="filter: url(https://attacker.example/f.svg#blur)"/>
+  <circle cx="50" cy="50" r="20" fill="#ffe100"/>
+</svg>

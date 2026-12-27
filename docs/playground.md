@@ -1,0 +1,79 @@
+# Playground
+
+Status: approved by the owner on 2026-12-27, from a short spec, without a grill.
+
+A page on GitHub Pages where a visitor pastes an SVG and sees at once what the library makes of it. The library runs in the visitor's browser as WebAssembly. There is no server, no analytics, and nothing is uploaded; the page says so.
+
+## Use cases
+
+- P1. Paste or type an SVG. The page shows the output as text, a preview of the output, and what was left out as a table: kind, name, reason, line, column, with the count that is not listed.
+- P2. Pick an example: eight hostile ones and a clean one.
+- P3. Turn `AllowRasterImages` and `AcceptMissingNamespace` on and off. Both are off at the start. The result follows.
+- P4. A refused document shows its error, with no output and no preview.
+- P5. The page shows the version of the library it was built from.
+
+## Edge cases
+
+- PE1. Empty input: the empty state, nothing runs.
+- PE2. Typing: the page waits 300 ms after the last change. Only the result of the latest input is shown; one run is in the worker at a time.
+- PE3. A paste or a drop over 2 MiB is refused before it reaches the box. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
+- PE4. A report of 1 000 rows scrolls inside its own region, and so does a long output.
+- PE5. A drawing with no size, or a white one: the preview is a fixed box on a checkerboard, the drawing scaled to fit.
+- PE6. The box always holds text, so the input is always UTF-8. Other encodings cannot be tried here.
+
+## Failure modes
+
+- PF1. The WebAssembly does not load, or takes over 30 seconds: an error with a "Try again" button. What was typed stays.
+- PF2. A run takes over 5 seconds: the worker is stopped and a new one started, and the page says so. The library's limits should make this unreachable; it is the second line.
+- PF3. The worker fails on an input: the same as PF2.
+- PF4. The browser cannot draw the output: the page says so. That would be a finding about the library.
+- PF5. An old page with a new WebAssembly, or the reverse: every file is asked for with the build in its address.
+
+## Security
+
+- The input is shown only as the value of a `textarea`. It is never rendered and never put into the page as markup.
+- The preview is an `img` whose source is a blob URL of the library's output. Nothing is drawn inline.
+- Every name and message that comes from the input is written with `textContent`.
+- The policy is in a `meta` tag: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`. `img-src 'self'` is there for the favicon.
+- The library runs in a Web Worker, so a long run never blocks the page.
+- The hostile examples are served as `.txt`. Opened on its own, one of them is text, not a drawing that runs.
+
+What the hosting does not let the page do:
+
+- GitHub Pages sends no headers of its own choosing, so there is no `frame-ancestors`: the page can be framed by another site.
+- A worker loaded from a file takes its policy from that file's headers, which are none. The worker runs only this repository's code, and the browser tests check that no request leaves the origin.
+- The library does not bound what a drawing costs to draw. A heavy output can make the preview slow.
+
+## Load
+
+Static files only: a visitor costs one download. The WebAssembly is 3.3 MB, 0.95 MB compressed with gzip, measured on Go 1.27.5. Whether GitHub Pages compresses it is not verified.
+
+## Out of scope
+
+- File upload and drag and drop of files, copy and download buttons, links that share an input.
+- Controls for the numeric limits.
+- A custom domain.
+- A mode switch: the page follows the system's light or dark setting.
+- The brand typeface as a file. The page names it and falls back to the system's.
+
+## Layout
+
+- `playground/` is its own Go module, so the library's module stays standard library only and does not carry the page.
+- `playground/bridge` turns one call of the library into what the page shows, with its tests. `playground/wasm` is the entry point, built with `GOOS=js GOARCH=wasm`.
+- `playground/web` holds the static files. `playground/build.sh` builds `playground/dist` with the `wasm_exec.js` of the Go that compiled it.
+- `playground/tests` holds the browser tests, with Playwright through pnpm.
+- `.github/workflows/pages.yml` builds and publishes on every push to `main`. `ci.yml` runs the browser tests on every pull request.
+
+## Tests
+
+In Chromium, Firefox and WebKit:
+
+- every hostile example: no script runs, no dialog opens, no request leaves the origin, nothing from the input is in the page as markup (P1, P2);
+- the report table, row by row (P1); a refused document (P4); both options (P3); the clean example;
+- typing and emptying the box (PE1, PE2); the paste limit (PE3);
+- a worker that does not answer is stopped after 5 seconds and the page recovers (PF2); a WebAssembly that does not load, and "Try again" (PF1);
+- the policy stops an inline script and an outside image;
+- an example opened on its own is served as text;
+- WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
+- nothing spills sideways at 375, 768 and 1 280 pixels, in light and in dark;
+- the keyboard reaches every control in order, with a visible focus.

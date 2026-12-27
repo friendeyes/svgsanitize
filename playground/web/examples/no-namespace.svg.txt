@@ -1,0 +1,5 @@
+<svg viewBox="0 0 100 100" onload="window.pwned = 'onload'">
+  <script>window.pwned = 'script'</script>
+  <circle cx="50" cy="50" r="40" fill="#0004fd" onclick="window.pwned = 'click'"/>
+  <use xlink:href="#missing"/>
+</svg>

@@ -9,6 +9,8 @@
 
 **Make an uploaded SVG safe to store, serve and render. One function call, Go standard library only.**
 
+**[Try it in your browser](https://friendeyes.github.io/svgsanitize/):** paste an SVG and see what comes out and what was left out. It runs on your machine, as WebAssembly; nothing is uploaded.
+
 ```go
 output, report, err := svgsanitize.Sanitize(upload)
 ```
@@ -290,6 +292,7 @@ How it is tested:
 - every case a security review got through, first as a failing test;
 - native fuzzing of the whole path, checking that every name in any output is on the list and that a second pass changes nothing;
 - files written by real tools, three charts from Matplotlib and five drawings from Inkscape, Figma and Illustrator, each kept beside the result it should give, in [`testdata/exports`](testdata/exports). A result that changes fails the test;
+- the [playground](docs/playground.md) in Chromium, Firefox and WebKit: its hostile examples run no script and ask nothing from outside;
 - the same fuzzing with each option on and with both, which also checks that every image in an output is a PNG or a JPEG in the form the library writes, and that a document an option does not concern comes back exactly as it does without the option.
 
 All of it runs on every pull request and on `main`, on Go 1.23 and the latest stable, with the race detector, 60 seconds of each fuzz target and `govulncheck`. The workflow is [`ci.yml`](.github/workflows/ci.yml).

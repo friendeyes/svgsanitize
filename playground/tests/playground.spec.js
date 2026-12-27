@@ -1,0 +1,351 @@
+// Copyright 2026 Vlad-Andrei Minciunescu
+// SPDX-License-Identifier: Apache-2.0
+
+import { expect, test } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+
+const EMPTY = "Paste an SVG or pick an example.";
+
+const hostile = [
+  { label: "Script and onload", options: [] },
+  { label: "Handlers and javascript: links", options: [] },
+  { label: "HTML in foreignObject", options: [] },
+  { label: "Outside requests", options: [] },
+  { label: "Copied from HTML", options: ["AcceptMissingNamespace"] },
+  { label: "Embedded images", options: ["AllowRasterImages"] },
+  { label: "Embedded images", options: [] },
+];
+
+function watch(page) {
+  const seen = { dialogs: [], outside: [], errors: [] };
+  const origin = new URL(test.info().project.use.baseURL).origin;
+  page.on("dialog", (dialog) => {
+    seen.dialogs.push(dialog.message());
+    dialog.dismiss();
+  });
+  page.context().on("request", (request) => {
+    const url = request.url();
+    if (!url.startsWith("blob:") && new URL(url).origin !== origin) {
+      seen.outside.push(url);
+    }
+  });
+  page.on("pageerror", (error) => seen.errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      seen.errors.push(message.text());
+    }
+  });
+  return seen;
+}
+
+async function open(page) {
+  const seen = watch(page);
+  await page.goto("./");
+  await expect(page.locator("#status")).toHaveText(EMPTY);
+  return seen;
+}
+
+async function pick(page, label, options = []) {
+  for (const option of options) {
+    await page.getByLabel(option).check();
+  }
+  await page.getByRole("button", { name: label, exact: true }).click();
+}
+
+async function previewIsDrawn(page) {
+  await expect
+    .poll(() => page.locator("#preview").evaluate((image) => image.complete && image.naturalWidth > 0))
+    .toBe(true);
+}
+
+async function nothingRan(page, seen) {
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+  expect(seen.dialogs).toEqual([]);
+  expect(seen.outside).toEqual([]);
+  expect(seen.errors).toEqual([]);
+  expect(await page.locator("svg, foreignObject, iframe, form, script:not([src])").count()).toBe(0);
+  expect(await page.locator("#status *, #summary *, #rows td *, #output *, #input-note *").count()).toBe(0);
+}
+
+test("starts empty, with the version it was built from and both options off", async ({ page }) => {
+  await open(page);
+
+  await expect(page.locator("#result")).toBeHidden();
+  await expect(page.locator("#version")).toHaveText(/^svgsanitize (v\d+\.\d+\.\d+|[0-9a-f]{7,})/);
+  await expect(page.getByLabel("AllowRasterImages")).not.toBeChecked();
+  await expect(page.getByLabel("AcceptMissingNamespace")).not.toBeChecked();
+  await expect(page.locator("body")).toContainText("nothing uploaded");
+});
+
+for (const example of hostile) {
+  const name = example.options.length ? `${example.label} with ${example.options.join(", ")}` : example.label;
+
+  test(`a hostile example runs no script and asks nothing from outside: ${name}`, async ({ page }) => {
+    const seen = await open(page);
+
+    await pick(page, example.label, example.options);
+
+    await expect(page.locator("#status")).toHaveText(/^Sanitized\. \d+ things? (was|were) left out\./);
+    await previewIsDrawn(page);
+    await expect(page.locator("#rows tr").first()).toBeVisible();
+    expect(await page.locator("#input").inputValue()).toMatch(/pwned|attacker\.example/);
+    const output = await page.locator("#output").textContent();
+    expect(output).not.toMatch(/pwned|attacker\.example|javascript:|<script|foreignObject|onload|onclick/);
+    await nothingRan(page, seen);
+  });
+}
+
+test("the report lists kind, name, reason, line and column", async ({ page }) => {
+  await open(page);
+
+  await pick(page, "Script and onload");
+
+  await expect(page.locator("#report thead th")).toHaveText(["Kind", "Name", "Reason", "Line", "Column"]);
+  await expect(page.locator("#rows tr").nth(0).locator("td")).toHaveText([
+    "attribute",
+    "onload",
+    "not allowed",
+    "1",
+    "1",
+  ]);
+  await expect(page.locator("#rows tr").nth(1).locator("td")).toHaveText(["element", "script", "not allowed", "2", "3"]);
+  await expect(page.locator("#summary")).toHaveText("2 things were left out.");
+});
+
+test("a refused document shows its error and no output", async ({ page }) => {
+  const seen = await open(page);
+
+  await pick(page, "Entity bomb");
+  await expect(page.locator("#status")).toHaveText("Refused: svgsanitize: input declares entities");
+  await expect(page.locator("#result")).toBeHidden();
+
+  await pick(page, "Reference bomb");
+  await expect(page.locator("#status")).toHaveText(/^Refused: svgsanitize: document is over a limit/);
+  await expect(page.locator("#result")).toBeHidden();
+
+  await nothingRan(page, seen);
+});
+
+test("AcceptMissingNamespace turns a refusal into an output", async ({ page }) => {
+  await open(page);
+
+  await pick(page, "Copied from HTML");
+  await expect(page.locator("#status")).toHaveText(/^Refused: svgsanitize: root element is not svg/);
+
+  await page.getByLabel("AcceptMissingNamespace").check();
+  await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
+  await expect(page.locator("#output")).toContainText('xmlns="http://www.w3.org/2000/svg"');
+});
+
+test("AllowRasterImages keeps the PNG and nothing else", async ({ page }) => {
+  await open(page);
+
+  await pick(page, "Embedded images");
+  await expect(page.locator("#status")).toHaveText("Sanitized. 4 things were left out.");
+  await expect(page.locator("#output")).not.toContainText("<image");
+
+  await page.getByLabel("AllowRasterImages").check();
+  await expect(page.locator("#status")).toHaveText("Sanitized. 3 things were left out.");
+  const output = await page.locator("#output").textContent();
+  expect(output.match(/<image/g)).toHaveLength(1);
+  expect(output).toContain("data:image/png;base64,");
+});
+
+test("the clean banner comes out with nothing left out", async ({ page }) => {
+  const seen = await open(page);
+
+  await pick(page, "A clean banner");
+
+  await expect(page.locator("#status")).toHaveText("Sanitized. Nothing was left out.");
+  await expect(page.locator("#report")).toBeHidden();
+  await previewIsDrawn(page);
+  await nothingRan(page, seen);
+});
+
+test("typing is sanitized after a pause, and emptying the box brings the empty state back", async ({ page }) => {
+  await open(page);
+
+  await page.locator("#input").fill('<svg xmlns="http://www.w3.org/2000/svg"><script>window.pwned = 1</script></svg>');
+  await expect(page.locator("#status")).toHaveText("Sanitized. 1 thing was left out.");
+
+  await page.locator("#input").fill("");
+  await expect(page.locator("#status")).toHaveText(EMPTY);
+  await expect(page.locator("#result")).toBeHidden();
+});
+
+test("a paste over 2 MiB is refused before it reaches the box", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit does not let a script build a paste event with data");
+  await open(page);
+
+  const accepted = await page.locator("#input").evaluate((input) => {
+    const data = new DataTransfer();
+    data.setData("text", "a".repeat(2 * 1024 * 1024 + 1));
+    return input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true, bubbles: true }));
+  });
+
+  expect(accepted).toBe(false);
+  await expect(page.locator("#input-note")).toHaveText("That is more than the 2 MiB this page takes.");
+  expect(await page.locator("#input").inputValue()).toBe("");
+});
+
+test("a run that does not answer is stopped after 5 seconds and the page recovers", async ({ page }) => {
+  await page.route("**/worker.js*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: 'self.postMessage({ type: "ready", version: "stub" });',
+    }),
+  );
+  await open(page);
+  await page.unroute("**/worker.js*");
+
+  await page.locator("#input").fill('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await expect(page.locator("#status")).toHaveText("Stopped after 5 seconds. The sanitizer was restarted.", {
+    timeout: 10_000,
+  });
+  await expect(page.locator("#result")).toBeHidden();
+
+  await page.locator("#input").fill('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>');
+  await expect(page.locator("#status")).toHaveText("Sanitized. Nothing was left out.");
+});
+
+test("a sanitizer that does not load shows an error and a way to try again", async ({ page }) => {
+  await page.route("**/svgsanitize.wasm*", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.goto("./");
+
+  await expect(page.locator("#status")).toHaveText("The sanitizer did not load: the sanitizer answered 404.");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+
+  await page.unroute("**/svgsanitize.wasm*");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#status")).toHaveText(EMPTY);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+});
+
+test("the policy of the page stops an inline script and an outside image", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#status")).toHaveText(EMPTY);
+
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("'wasm-unsafe-eval'");
+  expect(policy).not.toContain("'unsafe-inline'");
+  expect(policy).not.toContain("'unsafe-eval'");
+
+  const blocked = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const directives = [];
+        document.addEventListener("securitypolicyviolation", (event) => {
+          directives.push(event.effectiveDirective);
+          if (directives.length === 2) {
+            resolve(directives.sort());
+          }
+        });
+        const script = document.createElement("script");
+        script.textContent = "window.inline = true";
+        document.head.append(script);
+        const image = new Image();
+        image.src = "https://attacker.example/pixel.png";
+        document.body.append(image);
+        setTimeout(() => resolve(directives.sort()), 3000);
+      }),
+  );
+  expect(blocked).toEqual(["img-src", "script-src-elem"]);
+  expect(await page.evaluate(() => window.inline)).toBeUndefined();
+});
+
+test("an example opened on its own is text, not a drawing", async ({ page }) => {
+  const seen = watch(page);
+
+  const response = await page.goto("./examples/script.svg.txt");
+
+  expect(response.headers()["content-type"]).toMatch(/^text\/plain/);
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+  expect(seen.outside).toEqual([]);
+});
+
+for (const scheme of ["light", "dark"]) {
+  test(`meets WCAG 2.2 AA when empty and with a result, in ${scheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page);
+    const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+
+    await pick(page, "Script and onload");
+    await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+
+    await pick(page, "Entity bomb");
+    await expect(page.locator("#status")).toHaveText(/^Refused/);
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const scheme of ["light", "dark"]) {
+  for (const width of [375, 768, 1280]) {
+    test(`nothing spills sideways at ${width} pixels in ${scheme} mode`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+
+      await pick(page, "A clean banner");
+      await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
+      await pick(page, "Outside requests");
+      await expect(page.locator("#rows tr").first()).toBeVisible();
+
+      const spill = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      await test.info().attach(`page-${scheme}-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: "image/png",
+      });
+      expect(spill).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test("the keyboard reaches every control, in order, with a visible focus", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit skips buttons on Tab unless the system setting is on");
+  await open(page);
+  await pick(page, "Script and onload");
+  await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
+  await page.locator("h1").click();
+
+  const stops = [];
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press("Tab");
+    stops.push(
+      await page.evaluate(() => {
+        const focused = document.activeElement;
+        const outline = getComputedStyle(focused).outlineStyle;
+        return (focused.id || focused.textContent.trim()) + (outline === "none" ? " (no outline)" : "");
+      }),
+    );
+  }
+
+  expect(stops).toEqual([
+    "Script and onload",
+    "Handlers and javascript: links",
+    "HTML in foreignObject",
+    "Outside requests",
+    "Entity bomb",
+    "Reference bomb",
+    "Copied from HTML",
+    "Embedded images",
+    "A clean banner",
+    "input",
+    "allow-raster-images",
+    "accept-missing-namespace",
+    "output",
+    "report",
+    "github.com/friendeyes/svgsanitize",
+  ]);
+
+  await page.locator("#accept-missing-namespace").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("AcceptMissingNamespace")).toBeChecked();
+});

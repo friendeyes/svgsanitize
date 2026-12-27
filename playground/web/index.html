@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="build" content="__BUILD__" />
+    <title>svgsanitize playground</title>
+    <link rel="icon" href="favicon.svg?v=__BUILD__" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css?v=__BUILD__" />
+    <script src="app.js?v=__BUILD__" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <h1>svgsanitize playground</h1>
+      <p>
+        Paste an SVG and see what comes out and what was left out. It runs in your browser: no server, no analytics,
+        nothing uploaded.
+      </p>
+    </header>
+
+    <main>
+      <section class="pane" aria-labelledby="input-title">
+        <h2 id="input-title">Input</h2>
+
+        <div class="examples" role="group" aria-labelledby="examples-title">
+          <h3 id="examples-title">Examples</h3>
+          <ul id="examples"></ul>
+        </div>
+
+        <label for="input">SVG source, shown as text only</label>
+        <textarea
+          id="input"
+          rows="14"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          maxlength="2097152"
+        ></textarea>
+        <p id="input-note" class="note" role="status"></p>
+
+        <fieldset>
+          <legend>Options</legend>
+          <label class="choice"><input type="checkbox" id="allow-raster-images" /> <code>AllowRasterImages</code></label>
+          <label class="choice"
+            ><input type="checkbox" id="accept-missing-namespace" /> <code>AcceptMissingNamespace</code></label
+          >
+        </fieldset>
+      </section>
+
+      <section class="pane" aria-labelledby="result-title">
+        <h2 id="result-title">Result</h2>
+
+        <p id="status" class="status" role="status" aria-live="polite">Loading the sanitizer.</p>
+        <button type="button" id="retry" hidden>Try again</button>
+
+        <div id="result" hidden>
+          <h3 id="preview-title">Preview of the output</h3>
+          <div class="preview">
+            <img id="preview" alt="The sanitized drawing" />
+          </div>
+          <p id="preview-note" class="note" role="status"></p>
+
+          <h3 id="output-title">Output</h3>
+          <pre id="output" class="scroll" tabindex="0" role="region" aria-labelledby="output-title"></pre>
+
+          <h3 id="report-title">Left out</h3>
+          <p id="summary"></p>
+          <div id="report" class="scroll" tabindex="0" role="region" aria-labelledby="report-title" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col" class="number">Line</th>
+                  <th scope="col" class="number">Column</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        <span id="version">svgsanitize</span> ·
+        <a href="https://github.com/friendeyes/svgsanitize" rel="noreferrer">github.com/friendeyes/svgsanitize</a>
+      </p>
+    </footer>
+
+    <noscript><p class="status">This page needs JavaScript and WebAssembly to run the sanitizer.</p></noscript>
+  </body>
+</html>
