@@ -82,11 +82,35 @@ test("the header says svgsanitize by friendeyes and leads to friendeyes.com", as
   await open(page);
 
   await expect(page.locator("header")).toHaveText(/^\s*svgsanitize\s+by friendeyes\s+Reference\s+GitHub\s*$/);
+  const button = page.getByRole("link", { name: "GitHub", exact: true });
+  await expect(button).toHaveAttribute("href", "https://github.com/friendeyes/svgsanitize");
+  await expect(button).toHaveCSS("background-color", "rgb(255, 225, 0)");
+  await expect.poll(() => button.locator("img").evaluate((logo) => logo.complete && logo.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole("link", { name: "by friendeyes" })).toHaveAttribute("href", "https://friendeyes.com/");
-  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+});
+
+test("the yellow banner says what the page does, with its version and the way to GitHub", async ({ page }) => {
+  await open(page);
+  const banner = page.locator(".banner");
+
+  await expect(banner).toContainText("no server, no analytics, nothing uploaded");
+  await expect(banner.locator("#version")).toHaveText(/^svgsanitize \S+$/);
+  await expect(banner).toHaveCSS("background-color", "rgb(255, 225, 0)");
+  await expect(banner).toHaveCSS("color", "rgb(0, 0, 0)");
+  const box = await banner.boundingBox();
+  const panes = await page.locator(".panes").boundingBox();
+  expect(box.x).toBeCloseTo(panes.x, 0);
+  expect(box.width).toBeCloseTo(panes.width, 0);
+  const logo = await banner.locator("img").boundingBox();
+  const words = await banner.locator("p").first().boundingBox();
+  expect(logo.x + logo.width).toBeLessThan(words.x);
+  await expect(page.getByRole("link", { name: "svgsanitize on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/friendeyes/svgsanitize",
   );
+  await expect
+    .poll(() => banner.locator("img").evaluate((logo) => logo.complete && logo.naturalWidth > 0))
+    .toBe(true);
 });
 
 test("the typeface is drawn from the page's own files", async ({ page }) => {
@@ -384,7 +408,7 @@ test("the keyboard reaches every control, in order, with a visible focus", async
   await page.keyboard.press("Shift+Tab");
 
   const stops = [];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 19; i++) {
     if (i > 0) {
       await page.keyboard.press("Tab");
     }
@@ -402,6 +426,7 @@ test("the keyboard reaches every control, in order, with a visible focus", async
     "by friendeyes",
     "Reference",
     "GitHub",
+    "github",
     "Script and onload",
     "Handlers and javascript: links",
     "HTML in foreignObject",

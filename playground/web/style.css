@@ -204,36 +204,75 @@ p {
 
 .top nav .main,
 .top nav .main:hover {
+  grid-auto-flow: column;
+  gap: 0.5rem;
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--yellow);
+  color: var(--black);
   text-shadow: none;
+}
+
+.top nav .main img {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 main {
   padding: 2.5rem var(--side) 5rem;
 }
 
-.intro {
-  max-width: 46rem;
+.intro h1 {
+  font-size: clamp(2.75rem, 7vw, 5.4rem);
   text-shadow: var(--shade);
 }
 
-.intro h1 {
-  font-size: clamp(2.75rem, 7vw, 5.4rem);
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.75rem;
+  border-radius: var(--radius-panel);
+  background: var(--yellow);
+  color: var(--black);
 }
 
-.intro p {
-  margin-top: 1.25rem;
-  color: var(--soft);
+.banner p {
+  margin: 0;
   font-size: clamp(1.125rem, 1.6vw, 1.5rem);
   line-height: 1.35;
 }
 
-.intro .version {
-  margin-top: 0.75rem;
+.banner .version {
+  margin-top: 0.6rem;
   font-family: var(--mono);
   font-size: var(--text-meta);
+}
+
+.banner a {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  transition: scale 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.banner a:hover {
+  scale: 1.08;
+}
+
+.banner a:focus-visible {
+  outline-color: var(--black);
+  border-radius: 50%;
+}
+
+.banner img {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
 }
 
 .panes {
@@ -494,5 +533,15 @@ noscript .status {
 
   .pane {
     padding: 1.25rem;
+  }
+
+  .banner {
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .banner img {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
