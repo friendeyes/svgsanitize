@@ -257,12 +257,6 @@ main {
   font-size: var(--text-meta);
 }
 
-.banner img {
-  display: block;
-  flex-shrink: 0;
-  width: 3.5rem;
-  height: 3.5rem;
-}
 
 .panes {
   display: grid;
@@ -532,10 +526,5 @@ noscript .status {
   .banner {
     gap: 1rem;
     padding: 1rem 1.25rem;
-  }
-
-  .banner img {
-    width: 2.75rem;
-    height: 2.75rem;
   }
 }

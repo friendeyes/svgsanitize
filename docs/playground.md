@@ -62,7 +62,7 @@ Static files only: a visitor costs one download. The WebAssembly is 3.3 MB, 0.95
 
 The page takes its look from friendeyes.com: the header with the name, "by friendeyes" leading to friendeyes.com and the links on the right, the blue glow behind the page, yellow on black in dark mode, the rounded panels, and Alan Sans in two weights. Unlike the site, which is dark only, it keeps a light mode: blue on white.
 
-The heading is "Playground". The tab title, the description and the reference link say it is for Go. Under the heading, a yellow banner as wide as the two panels says what the page does and shows the version, with the GitHub logo on its left; the logo there is a picture, not a link. The header's GitHub button is yellow too and carries the same logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. "Go reference" stays words: the Go logo may not be used without permission or beside another logo, by Go's trademark guidelines.
+The heading is "Playground". The tab title, the description and the reference link say it is for Go. Under the heading, a yellow banner as wide as the two panels says what the page does and shows the version, with nothing to click in it. The header's GitHub button is yellow too and carries the GitHub logo. The space above the banner equals the space under it. Links that leave the page open in a new tab. "Go reference" stays words: the Go logo may not be used without permission or beside another logo, by Go's trademark guidelines.
 
 Alan Sans is served from the page's own files, `playground/web/fonts`, with its licence beside it (SIL Open Font License 1.1).
 
@@ -95,6 +95,6 @@ In Chromium, Firefox and WebKit:
 - WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
 - nothing spills sideways and the table's headings stay on one line at 375, 768 and 1 280 pixels, in light and in dark, with a screenshot kept of each;
 - a megabyte in one word is sanitized and shown, and the page still answers (PE7);
-- the header says "svgsanitize by friendeyes" and leads to friendeyes.com, and its GitHub button is yellow with the logo drawn; the banner is yellow, as wide as the panels, with the logo on the left of the words and nothing to click, and as far from the title as from the panels; the links that leave open in a new tab;
+- the header says "svgsanitize by friendeyes" and leads to friendeyes.com, and its GitHub button is yellow with the logo drawn; the banner is yellow, as wide as the panels, with nothing to click, and as far from the title as from the panels; the links that leave open in a new tab;
 - the description, the canonical address, the JSON-LD graph, and `robots.txt`, `sitemap.xml` and `llms.txt`; the typeface is drawn from the page's own files, in both weights;
 - the keyboard reaches every link and control in order, with a visible focus. Not in WebKit, where Tab skips buttons unless a system setting is on.

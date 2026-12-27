@@ -97,7 +97,7 @@ test("the header says svgsanitize by friendeyes and leads to friendeyes.com", as
   await expect.poll(() => mark.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
 });
 
-test("the yellow banner says what the page does, with its version and the way to GitHub", async ({ page }) => {
+test("the yellow banner says what the page does, with its version", async ({ page }) => {
   await open(page);
   const banner = page.locator(".banner");
 
@@ -109,9 +109,6 @@ test("the yellow banner says what the page does, with its version and the way to
   const panes = await page.locator(".panes").boundingBox();
   expect(box.x).toBeCloseTo(panes.x, 0);
   expect(box.width).toBeCloseTo(panes.width, 0);
-  const logo = await banner.locator("img").boundingBox();
-  const words = await banner.locator("p").first().boundingBox();
-  expect(logo.x + logo.width).toBeLessThan(words.x);
   const title = await page.locator("h1").boundingBox();
   const above = box.y - (title.y + title.height);
   const below = panes.y - (box.y + box.height);
@@ -142,10 +139,7 @@ test("search engines and agents are told what the page is", async ({ page, reque
   const forAgents = await request.get("./llms.txt");
   expect(forAgents.headers()["content-type"]).toMatch(/^text\/plain/);
   expect(await forAgents.text()).toMatch(/^# svgsanitize\n\n> /);
-  expect(await banner.locator("a, button").count()).toBe(0);
-  await expect
-    .poll(() => banner.locator("img").evaluate((logo) => logo.complete && logo.naturalWidth > 0))
-    .toBe(true);
+  expect(await banner.locator("a, button, img").count()).toBe(0);
 });
 
 test("the typeface is drawn from the page's own files", async ({ page }) => {
