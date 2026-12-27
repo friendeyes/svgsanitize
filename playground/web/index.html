@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="build" content="__BUILD__" />
+    <meta name="theme-color" content="#0004fd" />
+    <meta name="description" content="Paste an SVG and see what svgsanitize, a Go library, keeps and what it leaves out. It runs in your browser as WebAssembly: no server, no analytics, nothing uploaded." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="friendeyes" />
+    <meta property="og:title" content="svgsanitize playground | SVG sanitizer for Go, by friendeyes" />
+    <meta property="og:description" content="Paste an SVG and see what svgsanitize, a Go library, keeps and what it leaves out. It runs in your browser as WebAssembly: no server, no analytics, nothing uploaded." />
+    <meta property="og:url" content="https://svgsanitize.friendeyes.com/" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="canonical" href="https://svgsanitize.friendeyes.com/" />
+    <title>svgsanitize playground | SVG sanitizer for Go, by friendeyes</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://friendeyes.com/#company","name":"friendeyes","url":"https://friendeyes.com/","sameAs":["https://github.com/friendeyes"]},{"@type":"WebApplication","@id":"https://svgsanitize.friendeyes.com/#playground","name":"svgsanitize playground","alternateName":"SVG sanitizer for Go","url":"https://svgsanitize.friendeyes.com/","description":"Paste an SVG and see what svgsanitize, a Go library, keeps and what it leaves out. It runs in your browser as WebAssembly: no server, no analytics, nothing uploaded.","applicationCategory":"DeveloperApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebAssembly","isAccessibleForFree":true,"publisher":{"@id":"https://friendeyes.com/#company"},"about":{"@id":"https://github.com/friendeyes/svgsanitize#code"}},{"@type":"SoftwareSourceCode","@id":"https://github.com/friendeyes/svgsanitize#code","name":"svgsanitize","description":"Make an uploaded SVG safe to store, serve and render. One function call, Go standard library only.","codeRepository":"https://github.com/friendeyes/svgsanitize","programmingLanguage":"Go","license":"https://www.apache.org/licenses/LICENSE-2.0","publisher":{"@id":"https://friendeyes.com/#company"}}]}</script>
+    <link rel="icon" href="favicon.svg?v=__BUILD__" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css?v=__BUILD__" />
+    <script src="app.js?v=__BUILD__" defer></script>
+  </head>
+  <body>
+    <div class="night" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="brand" href="./"><img src="friend.svg?v=__BUILD__" alt="" width="349" height="456" />svgsanitize</a>
+      <a class="maker" href="https://friendeyes.com/" target="_blank" rel="noopener">by friendeyes</a>
+      <nav aria-label="Links">
+        <a id="reference" href="https://pkg.go.dev/github.com/friendeyes/svgsanitize" target="_blank" rel="noopener"
+          ><img src="go-reference.svg?v=__BUILD__" alt="Go reference" width="90" height="20"
+        /></a>
+        <a class="main" href="https://github.com/friendeyes/svgsanitize" target="_blank" rel="noopener"
+          ><img src="github.svg?v=__BUILD__" alt="" width="20" height="20" />GitHub</a
+        >
+      </nav>
+    </header>
+
+    <main>
+      <div class="intro">
+        <h1>Playground</h1>
+        <div class="banner">
+          <div>
+            <p>
+              Paste an SVG and see what comes out and what was left out. It runs in your browser: no server, no
+              analytics, nothing uploaded.
+            </p>
+            <p id="version" class="version">svgsanitize</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panes">
+      <section class="pane" aria-labelledby="input-title">
+        <h2 id="input-title">Input</h2>
+
+        <div class="examples" role="group" aria-labelledby="examples-title">
+          <h3 id="examples-title">Examples</h3>
+          <ul id="examples"></ul>
+        </div>
+
+        <label for="input">SVG source, shown as text only</label>
+        <textarea wrap="off"
+          id="input"
+          rows="14"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          maxlength="2097152"
+        ></textarea>
+        <p id="input-note" class="note" role="status"></p>
+
+        <fieldset>
+          <legend>Options</legend>
+          <label class="choice"><input type="checkbox" id="allow-raster-images" /> <code>AllowRasterImages</code></label>
+          <label class="choice"
+            ><input type="checkbox" id="accept-missing-namespace" /> <code>AcceptMissingNamespace</code></label
+          >
+        </fieldset>
+      </section>
+
+      <section class="pane" aria-labelledby="result-title">
+        <h2 id="result-title">Result</h2>
+
+        <p id="status" class="status" role="status" aria-live="polite">Loading the sanitizer.</p>
+        <button type="button" id="retry" hidden>Try again</button>
+
+        <div id="result" hidden>
+          <h3 id="preview-title">Preview of the output</h3>
+          <div class="preview">
+            <img id="preview" alt="The sanitized drawing" />
+          </div>
+          <p id="preview-note" class="note" role="status"></p>
+
+          <h3 id="output-title">Output</h3>
+          <pre id="output" class="scroll" tabindex="0" role="region" aria-labelledby="output-title"></pre>
+
+          <h3 id="report-title">Left out</h3>
+          <p id="summary"></p>
+          <div id="report" class="scroll" tabindex="0" role="region" aria-labelledby="report-title" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col" class="number">Line</th>
+                  <th scope="col" class="number">Column</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      </div>
+    </main>
+
+    <noscript><p class="status">This page needs JavaScript and WebAssembly to run the sanitizer.</p></noscript>
+  </body>
+</html>

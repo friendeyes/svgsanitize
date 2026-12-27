@@ -1,5 +1,8 @@
 # svgsanitize
 
+by [friendeyes](https://friendeyes.com/)
+
+[![Playground](https://img.shields.io/badge/playground-try%20it-ffe100?labelColor=000000)](https://svgsanitize.friendeyes.com/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/friendeyes/svgsanitize.svg)](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
 [![CI](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/friendeyes/svgsanitize/actions/workflows/ci.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/friendeyes/svgsanitize/branch/main/graph/badge.svg)](https://app.codecov.io/gh/friendeyes/svgsanitize)
@@ -9,6 +12,10 @@
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 
 **Make an uploaded SVG safe to store, serve and render. One function call, Go standard library only.**
+
+[![The svgsanitize playground: a hostile SVG on the left, what comes out and what was left out on the right](playground/screenshot.png)](https://svgsanitize.friendeyes.com/)
+
+**[Try it in your browser](https://svgsanitize.friendeyes.com/):** paste an SVG and see what comes out and what was left out. It runs on your machine, as WebAssembly; nothing is uploaded.
 
 ```go
 output, report, err := svgsanitize.Sanitize(upload)
@@ -291,6 +298,7 @@ How it is tested:
 - every case a security review got through, first as a failing test;
 - native fuzzing of the whole path, checking that every name in any output is on the list and that a second pass changes nothing;
 - files written by real tools, three charts from Matplotlib and five drawings from Inkscape, Figma and Illustrator, each kept beside the result it should give, in [`testdata/exports`](testdata/exports). A result that changes fails the test;
+- the [playground](docs/playground.md) in Chromium, Firefox and WebKit: its hostile examples run no script and ask nothing from outside;
 - the same fuzzing with each option on and with both, which also checks that every image in an output is a PNG or a JPEG in the form the library writes, and that a document an option does not concern comes back exactly as it does without the option.
 
 All of it runs on every pull request and on `main`, on Go 1.23 and the latest stable, with the race detector, 60 seconds of each fuzz target and `govulncheck`. The workflow is [`ci.yml`](.github/workflows/ci.yml).

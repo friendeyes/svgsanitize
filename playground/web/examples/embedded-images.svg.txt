@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <image x="10" y="10" width="80" height="80" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAL0lEQVR42mNkYPnLAAP/7zLD2YzK2MWZGEgEtNfA+P8hA0F3I4sPRj+MxsOg8AMAso0X3/0uHuAAAAAASUVORK5CYII="/>
+  <image x="0" y="0" width="1" height="1" href="https://attacker.example/pixel.png"/>
+  <image x="0" y="0" width="1" height="1" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzY3JpcHQ+d2luZG93LnB3bmVkID0gJ3N2ZyBpbiBpbWFnZSc8L3NjcmlwdD48L3N2Zz4="/>
+  <image x="0" y="0" width="1" height="1" href="data:image/png;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzY3JpcHQ+d2luZG93LnB3bmVkID0gJ3N2ZyBpbiBpbWFnZSc8L3NjcmlwdD48L3N2Zz4="/>
+</svg>

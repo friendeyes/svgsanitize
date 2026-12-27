@@ -1,0 +1,33 @@
+# svgsanitize
+
+> svgsanitize is a Go library by friendeyes that makes an untrusted SVG safe to store, serve and render. One function call, Go standard library only, Apache-2.0.
+
+It parses the upload and writes a new document from an allowlist. The output holds no script, no event handler, no CSS and no reference outside itself. A report says what was left out. A file that is malformed, declares entities, is not an SVG or is over a limit is refused whole.
+
+```go
+output, report, err := svgsanitize.Sanitize(upload)
+```
+
+```
+go get github.com/friendeyes/svgsanitize
+```
+
+## Use it when
+
+- a Go service accepts SVG uploads: logos, avatars, icons, illustrations;
+- the SVG is later drawn on a server, into a PNG or a PDF;
+- the SVG is written into a stylesheet or a page as a data URI.
+
+## Options, both off by default
+
+- `AllowRasterImages` keeps embedded PNG and JPEG images, checked by content and limited in bytes and pixels. The bytes inside an image are not cleaned: EXIF data, including GPS, stays.
+- `AcceptMissingNamespace` accepts an SVG with no namespace, such as one copied from an HTML page.
+
+## Links
+
+- [Playground](https://svgsanitize.friendeyes.com/): paste an SVG and see the output and what was left out. It runs in the browser as WebAssembly; nothing is uploaded.
+- [Source and readme](https://github.com/friendeyes/svgsanitize)
+- [API reference](https://pkg.go.dev/github.com/friendeyes/svgsanitize)
+- [Specification](https://github.com/friendeyes/svgsanitize/blob/main/docs/spec.md)
+- [Security policy](https://github.com/friendeyes/svgsanitize/blob/main/SECURITY.md)
+- [friendeyes](https://friendeyes.com/)

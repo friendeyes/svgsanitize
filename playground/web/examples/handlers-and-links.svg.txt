@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <a href="javascript:window.pwned = 'link'">
+    <rect x="10" y="10" width="80" height="35" fill="#0004fd" onclick="window.pwned = 'click'" onmouseover="window.pwned = 'hover'"/>
+  </a>
+  <a xlink:href="data:text/html,&lt;script&gt;parent.pwned = 'data'&lt;/script&gt;">
+    <rect x="10" y="55" width="80" height="35" fill="#ffe100">
+      <set attributeName="href" to="javascript:window.pwned = 'set'"/>
+      <animate attributeName="onclick" values="window.pwned = 'animate'" dur="1s"/>
+    </rect>
+  </a>
+</svg>

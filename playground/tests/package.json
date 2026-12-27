@@ -1,0 +1,13 @@
+{
+  "name": "svgsanitize-playground-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  },
+  "packageManager": "pnpm@12.25.1"
+}
