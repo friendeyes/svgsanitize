@@ -31,7 +31,7 @@ type node struct {
 	styledAs   string
 	at         position
 	attrs      []attribute
-	classes    []string
+	classes    string
 	style      string
 	children   []child
 	inherited  *inherited
@@ -74,26 +74,6 @@ func (n *node) set(name, value string) {
 	n.attrs = append(n.attrs, attribute{name, value})
 }
 
-type locator struct {
-	input  []byte
-	offset int
-	line   int
-	column int
-}
-
-func (l *locator) at(offset int) position {
-	for l.offset < offset && l.offset < len(l.input) {
-		if l.input[l.offset] == '\n' {
-			l.line++
-			l.column = 1
-		} else {
-			l.column++
-		}
-		l.offset++
-	}
-	return position{l.line, l.column}
-}
-
 type parser struct {
 	limits   Options
 	document *document
@@ -110,9 +90,8 @@ type parser struct {
 func parse(input []byte, limits Options) (*document, error) {
 	p := &parser{limits: limits, document: &document{maxRemovals: limits.MaxReportedRemovals}, seen: map[xml.Name]struct{}{}}
 	decoder := xml.NewDecoder(bytes.NewReader(input))
-	where := locator{input: input, line: 1, column: 1}
 	for {
-		offset := decoder.InputOffset()
+		line, column := decoder.InputPos()
 		token, err := decoder.Token()
 		if err == io.EOF {
 			break
@@ -120,7 +99,7 @@ func parse(input []byte, limits Options) (*document, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrMalformed, err)
 		}
-		if err := p.take(token, where.at(int(offset))); err != nil {
+		if err := p.take(token, position{line, column}); err != nil {
 			return nil, err
 		}
 	}
@@ -291,7 +270,7 @@ func (p *parser) classify(n *node, attrs []xml.Attr) {
 		case space != "":
 			p.document.drop(KindAttribute, local, ReasonForeignNamespace, n.at)
 		case local == "class":
-			n.classes = strings.Fields(a.Value)
+			n.classes = a.Value
 		case local == "style":
 			n.style = a.Value
 		default:

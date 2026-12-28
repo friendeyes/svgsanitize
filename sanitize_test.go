@@ -107,6 +107,19 @@ func TestAcceptsByteOrderMarkDeclarationAndComments(t *testing.T) {
 	}
 }
 
+func TestReportsTheStartOfEachTokenInBytes(t *testing.T) {
+	input := "\xEF\xBB\xBF<?note?>\r\n" + given("\r\n<text>é</text><g/><script/>\n\t<rect\n onclick=\"x\"/>")
+	_, report := sanitize(t, input)
+	want := []Removal{
+		{KindInstruction, "note", ReasonNotAllowed, 1, 1},
+		{KindElement, "script", ReasonNotAllowed, 3, 20},
+		{KindAttribute, "onclick", ReasonNotAllowed, 4, 2},
+	}
+	if !slices.Equal(report.Removals, want) {
+		t.Errorf("report %+v, want %+v", report.Removals, want)
+	}
+}
+
 func TestDropsADoctypeWithoutEntities(t *testing.T) {
 	input := `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">` +
 		given(`<rect width="1" height="1"/>`)

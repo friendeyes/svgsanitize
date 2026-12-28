@@ -182,11 +182,13 @@ func isPlain(value string) bool {
 	return true
 }
 
+var fontQuotes = strings.NewReplacer(`'`, "", `"`, "")
+
 func unquoted(value string) string {
 	if !strings.ContainsAny(value, `'"`) {
 		return value
 	}
-	return strings.NewReplacer(`'`, "", `"`, "").Replace(value)
+	return fontQuotes.Replace(value)
 }
 
 func isFontFamily(value string) bool {

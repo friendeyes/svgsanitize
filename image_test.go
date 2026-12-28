@@ -208,6 +208,18 @@ func TestKeepsEveryByteOfAnImage(t *testing.T) {
 	}
 }
 
+func TestWritesTheLastBase64Group(t *testing.T) {
+	for _, length := range []int{510, 511, 512, 513, 514, 1536, 1537, 1538} {
+		content := sized(pngOf(2, 2), length)
+		content[length-1] = 0xff
+		body := picture(dataURI("image/png", content))
+		output, report := sanitizeWith(t, withImages, given(body))
+		if output != linked(body) || !report.Clean() {
+			t.Errorf("an image of %d bytes changed, report %v", length, removed(report))
+		}
+	}
+}
+
 func TestPlainHrefWinsOnAnImage(t *testing.T) {
 	first, second := dataURI("image/png", pngOf(1, 1)), dataURI("image/png", pngOf(2, 2))
 	for _, body := range []string{
