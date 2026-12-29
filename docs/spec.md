@@ -148,7 +148,7 @@ Only attributes without a namespace that are on the list, plus `xlink:href` and 
 | text        | anything; it is escaped when written                                                             | `aria-label`                                                         |
 | space       | `default` or `preserve`                                                                          | `xml:space`                                                          |
 
-The full lists are in `allow.go`, which is the only place they are written.
+The full lists are in `allow.go`. The readme repeats them for a reader who is choosing a library, and a test fails when the two differ. A caller cannot extend them.
 
 - Links. `href` and `xlink:href` are kept only on `use`, `linearGradient`, `radialGradient`, `pattern` and `textPath`, and only when the value is `#id`. Schemes are never inspected. Both spellings are read, `href` wins when both are present, and the output always writes `xlink:href`, which every renderer reads.
 - With `AllowRasterImages`, the link of an `image` is the one link that is not `#id`: it is a data URI the library wrote itself, as "Raster images" says.
@@ -346,7 +346,7 @@ SVG copied out of an HTML page comes without `xmlns`, and with `xlink:href` whos
 
 ## Tests
 
-Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `attacks_test.go`, `limits_test.go`, `regressions_test.go`, `image_test.go`, `namespace_test.go`, `exports_test.go` and `fuzz_test.go`:
+Each scenario above has a test named after what it checks, in `sanitize_test.go`, `css_test.go`, `attacks_test.go`, `limits_test.go`, `regressions_test.go`, `image_test.go`, `namespace_test.go`, `exports_test.go`, `readme_test.go` and `fuzz_test.go`:
 
 - a corpus of known SVG attack payloads, each asserted gone (U4, F3);
 - sanitizing twice equals sanitizing once, on the corpus and the samples (U7);
@@ -358,4 +358,5 @@ Each scenario above has a test named after what it checks, in `sanitize_test.go`
 - sanitizing twice with the same options, on every sample of both options (U7);
 - one fuzz target for each option and one for both. With an option on, the output must hold only names on the lists, every image in it must be a PNG or a JPEG in the canonical form, and a second pass must change nothing. A document that the option does not concern must come back exactly as it does without the option (U10, E29);
 - files written by real tools, in `testdata/exports`, each beside the output and the list of what was left out that it should give, with the default and with every option. A result that changes fails the test (U1, U2, U8);
+- the elements, attributes and value kinds the readme lists are the ones in `allow.go`, and each of its short examples gives the output beside it;
 - the inputs the fuzzer found that reach code the seeds do not, in `testdata/fuzz`. They run as ordinary cases on every test run, and a fuzz run starts from them.
