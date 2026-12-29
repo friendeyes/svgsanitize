@@ -119,6 +119,63 @@ Each row is a test in this repository, with the exact output it must give.
 | a file built to keep the sanitizer itself busy                       | work and memory grow in step with the input, measured below   |
 | namespace tricks, mixed case, quote breakouts, encodings other than UTF-8 | dropped or refused                                       |
 
+## What it keeps
+
+Whatever is not in these lists never reaches the output. They cannot be extended from outside, on purpose: the promise is that the output holds only what is listed here. One option adds one name, `AllowRasterImages` and `image`. A test compares the lists with [`allow.go`](allow.go) and runs every example below.
+
+| In the upload | In the output | Why |
+| --- | --- | --- |
+| `<use href="#a"/>` | `<use xlink:href="#a"/>` | both spellings are read; the output writes the one every renderer reads |
+| `<use href="https://x.example/i.svg#a"/>` | `<use/>` | a link stays only as `#id` |
+| `<path fill="url(#p)"/>` | `<path fill="url(#p)"/>` | so does `url()` |
+| `<style>.a{fill:red}</style><path class="a"/>` | `<path fill="red"/>` | CSS becomes attributes; `style` and `class` are never written |
+| `<path style="stroke:blue"/>` | `<path stroke="blue"/>` | the same for a `style` attribute |
+| `<a href="https://x.example"><path/></a>` | `<g><path/></g>` | the drawing stays, the link does not |
+| `<path data-id="7" onclick="x()"/>` | `<path/>` | not on the list |
+| `<image href="photo.png"/>` | nothing | with `AllowRasterImages`, only an embedded PNG or JPEG stays |
+| `<animate attributeName="x"/>` | nothing | no animation element is on the list |
+
+### Elements
+
+| Elements | Kept |
+| --- | --- |
+| structure | `svg`, `g`, `defs`, `symbol`, `use`, `switch`, `title`, `desc` |
+| shapes | `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` |
+| text | `text`, `tspan`, `textPath` |
+| paint and clipping | `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `marker` |
+| filters | `filter`, `feBlend`, `feColorMatrix`, `feComponentTransfer`, `feComposite`, `feConvolveMatrix`, `feDiffuseLighting`, `feDisplacementMap`, `feDistantLight`, `feDropShadow`, `feFlood`, `feFuncA`, `feFuncB`, `feFuncG`, `feFuncR`, `feGaussianBlur`, `feMerge`, `feMergeNode`, `feMorphology`, `feOffset`, `fePointLight`, `feSpecularLighting`, `feSpotLight`, `feTile`, `feTurbulence` |
+
+### Attributes
+
+An attribute on the list is kept only when its value is made of what it may hold.
+
+| Attribute | Its value may hold |
+| --- | --- |
+| `id` | letters, digits and `_ - . :`; the first element with an id keeps it |
+| `href`, `xlink:href` | `#id`, and only on `use`, `linearGradient`, `radialGradient`, `pattern`, `textPath` |
+| `fill`, `stroke` | a colour, or `url(#id)` |
+| `color`, `flood-color`, `lighting-color`, `stop-color` | a colour: a name, hex, `rgb()`, `rgba()`, `hsl()`, `hsla()` |
+| `clip-path`, `filter`, `marker-end`, `marker-mid`, `marker-start`, `mask` | plain characters, or `url(#id)` |
+| `transform`, `gradientTransform`, `patternTransform` | `matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY` |
+| `font-family` | letters, digits, spaces and `, - _ .`; quotes are not written |
+| `aria-label` | any text, escaped |
+| `xml:space` | `default` or `preserve` |
+| the plain ones, listed below | ASCII letters, digits, whitespace and `. , + - % _` |
+
+<details>
+<summary>Every plain attribute</summary>
+
+| Plain attributes | Kept |
+| --- | --- |
+| presentation | `alignment-baseline`, `baseline-shift`, `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `direction`, `display`, `dominant-baseline`, `fill-opacity`, `fill-rule`, `flood-opacity`, `font-size`, `font-stretch`, `font-style`, `font-variant`, `font-weight`, `letter-spacing`, `mask-type`, `opacity`, `overflow`, `paint-order`, `shape-rendering`, `stop-opacity`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-opacity`, `stroke-width`, `text-anchor`, `text-decoration`, `text-rendering`, `unicode-bidi`, `vector-effect`, `visibility`, `word-spacing`, `writing-mode` |
+| geometry | `x`, `y`, `width`, `height`, `cx`, `cy`, `r`, `rx`, `ry`, `x1`, `y1`, `x2`, `y2`, `d`, `points`, `pathLength`, `viewBox`, `preserveAspectRatio`, `version` |
+| gradients, patterns, clipping, markers | `gradientUnits`, `spreadMethod`, `fx`, `fy`, `fr`, `offset`, `patternUnits`, `patternContentUnits`, `clipPathUnits`, `maskUnits`, `maskContentUnits`, `markerUnits`, `markerWidth`, `markerHeight`, `refX`, `refY`, `orient` |
+| text | `dx`, `dy`, `rotate`, `textLength`, `lengthAdjust`, `startOffset`, `method`, `spacing`, `side` |
+| filters | `filterUnits`, `primitiveUnits`, `in`, `in2`, `result`, `stdDeviation`, `mode`, `type`, `values`, `tableValues`, `slope`, `intercept`, `amplitude`, `exponent`, `operator`, `k1`, `k2`, `k3`, `k4`, `order`, `kernelMatrix`, `divisor`, `bias`, `targetX`, `targetY`, `edgeMode`, `kernelUnitLength`, `preserveAlpha`, `surfaceScale`, `diffuseConstant`, `specularConstant`, `specularExponent`, `azimuth`, `elevation`, `z`, `pointsAtX`, `pointsAtY`, `pointsAtZ`, `limitingConeAngle`, `scale`, `xChannelSelector`, `yChannelSelector`, `radius`, `baseFrequency`, `numOctaves`, `seed`, `stitchTiles` |
+| language and accessibility | `systemLanguage`, `role`, `aria-hidden`, `aria-labelledby`, `aria-describedby` |
+
+</details>
+
 ## Use
 
 ```go
@@ -135,14 +192,19 @@ store(output)
 
 Store `output`, never `upload`.
 
-To refuse a file instead of changing it, use `Check`. It returns the same report and the same error, and no document:
+To refuse a file that would lose something, look at the report before storing the output:
 
 ```go
-report, err := svgsanitize.Check(upload)
+output, report, err := svgsanitize.Sanitize(upload)
 if err != nil || !report.Clean() {
-	return errors.New("this file cannot be used as it is")
+	return errors.New("this file holds something that would be left out")
 }
+store(output)
 ```
+
+> **A clean report is not a safe upload.** `Clean` says that nothing was reported as left out. It does not say that the upload was unchanged, or that it can be stored as it came. Comments, and CSS that was folded into attributes, go without a report, so a clean upload can still hold a `style` element. Store `output` here too.
+
+`Check` gives the same report and the same error without the document, for when the answer is all you need, such as telling the uploader what would go before saving anything.
 
 Other limits:
 
@@ -232,7 +294,7 @@ Rewritten, so the drawing stays:
 - `font-family` loses the quotes around its names;
 - in an attribute, both quotes are written as character references.
 
-The lists are in [`allow.go`](allow.go). The full rules are in [`docs/spec.md`](docs/spec.md).
+The lists are under [What it keeps](#what-it-keeps). The full rules are in [`docs/spec.md`](docs/spec.md).
 
 ## Limits
 

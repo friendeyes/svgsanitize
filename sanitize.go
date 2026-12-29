@@ -154,7 +154,8 @@ func (s *Sanitizer) Sanitize(input []byte) ([]byte, Report, error) {
 }
 
 // Check returns the report Sanitize would, and the same error, without
-// returning a document.
+// returning a document. A clean report does not make the input safe to store:
+// see Report.Clean.
 func (s *Sanitizer) Check(input []byte) (Report, error) {
 	_, report, err := s.Sanitize(input)
 	return report, err

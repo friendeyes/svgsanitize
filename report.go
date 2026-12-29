@@ -53,7 +53,9 @@ type Report struct {
 	Omitted int
 }
 
-// Clean reports whether nothing was left out.
+// Clean reports whether nothing was reported as left out. It does not say that
+// the input is safe to store as it came: comments and folded CSS are not
+// reported. Store the output of Sanitize, never the input.
 func (r Report) Clean() bool {
 	return len(r.Removals) == 0
 }
