@@ -5,6 +5,8 @@ package svgsanitize
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -78,6 +80,37 @@ func BenchmarkOrdinaryDocument(b *testing.B) {
 	run(b, ordinaryDocument(), false)
 }
 
+func BenchmarkSmallIcon(b *testing.B) {
+	run(b, []byte(`<svg xmlns="http://www.w3.org/2000/svg"><path d="M1 0L10 3Z" fill="#abc"/></svg>`), false)
+}
+
+func BenchmarkPathsWithoutCSS(b *testing.B) {
+	paths := strings.Repeat(`<path d="M1 0L10 3Z" fill="#abc"/>`, 4_000)
+	run(b, []byte(bare(paths)), false)
+}
+
+func BenchmarkExports(b *testing.B) {
+	images := New(withImages)
+	for _, c := range []struct {
+		name      string
+		sanitizer *Sanitizer
+	}{
+		{"figma-check-mark", standard},
+		{"inkscape-fleet-seal", standard},
+		{"matplotlib-line-chart-text", standard},
+		{"matplotlib-heatmap", images},
+		{"jpeg-in-svg-emblem", images},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			document, err := os.ReadFile(filepath.Join(exportsFolder, c.name+".svg"))
+			if err != nil {
+				b.Fatal(err)
+			}
+			runWith(b, c.sanitizer, document, false)
+		})
+	}
+}
+
 func BenchmarkCascadeWorstCase(b *testing.B) {
 	run(b, cascadeWorstCase(), false)
 }
@@ -101,6 +134,11 @@ func BenchmarkEntityBomb(b *testing.B) {
 func BenchmarkLargestImage(b *testing.B) {
 	largest := sized(pngHeader(4096, 4096), 512<<10)
 	runWith(b, New(withImages), []byte(bare(picture(dataURI("image/png", largest)))), false)
+}
+
+func BenchmarkSmallImages(b *testing.B) {
+	tile := picture(dataURI("image/png", pngOf(1, 1)))
+	runWith(b, New(withImages), []byte(bare(strings.Repeat(tile, 128))), false)
 }
 
 func BenchmarkImageDrawnManyTimes(b *testing.B) {

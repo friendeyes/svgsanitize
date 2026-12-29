@@ -78,9 +78,25 @@ func readRaster(link string, limits Options) (raster, Reason, error) {
 		return raster{}, "", tooComplex("images draw more than %d pixels", limits.MaxImagePixels)
 	}
 	return raster{
-		link:   dataScheme + format.mediaType + base64Encoding + "," + base64.StdEncoding.EncodeToString(content),
+		link:   rasterLink(format.mediaType, content),
 		pixels: config.Width * config.Height,
 	}, "", nil
+}
+
+func rasterLink(mediaType string, content []byte) string {
+	prefix := dataScheme + mediaType + base64Encoding + ","
+	// For small images the stream encoder's buffer costs more than the copies it saves.
+	if len(content) < 512 {
+		return prefix + base64.StdEncoding.EncodeToString(content)
+	}
+	var out strings.Builder
+	out.Grow(len(prefix) + base64.StdEncoding.EncodedLen(len(content)))
+	out.WriteString(prefix)
+	encoder := base64.NewEncoder(base64.StdEncoding, &out)
+	// A strings.Builder cannot return a write error. Close flushes the last group.
+	encoder.Write(content)
+	encoder.Close()
+	return out.String()
 }
 
 func rasterFormatOf(header string) (rasterFormat, bool) {

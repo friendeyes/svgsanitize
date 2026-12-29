@@ -40,6 +40,7 @@ var cascadeCases = []struct {
 	{"rule order decides between classes, not class order", `<style>.b{fill:blue}.a{fill:red}</style><rect class="a b"/>`, `<rect fill="red"/>`},
 	{"a comma list is read selector by selector", `<style>.a, .b{stroke:#000}</style><rect class="b"/>`, `<rect stroke="#000"/>`},
 	{"a style element after the element still applies", `<rect class="a"/><style>.a{fill:red}</style>`, `<rect fill="red"/>`},
+	{"repeated classes with Unicode whitespace", `<rect class="b&#x2003;a a"/><style>.a{fill:red}.b{stroke:blue}</style>`, `<rect fill="red" stroke="blue"/>`},
 	{"comments and CDATA are read through", `<style><![CDATA[/* c */ .a { fill : red ; } ]]></style><rect class="a"/>`, `<rect fill="red"/>`},
 	{"a folded value replaces the attribute where it stood", `<rect fill="blue" width="1" style="fill:red;stroke:#000"/>`, `<rect fill="red" width="1" stroke="#000"/>`},
 	{"property names are read in any case", `<rect style="FILL:red"/>`, `<rect fill="red"/>`},
@@ -72,6 +73,12 @@ var unfoldableCases = []struct {
 	rect   string
 	report []string
 }{
+	{
+		"inline styles and unsafe attributes without a stylesheet",
+		`<g style="stroke:blue"><circle fill="url(other.svg#p)"/><rect class="a" style="fill:red"/></g>`,
+		`<rect fill="red"/>`,
+		[]string{"attribute fill: external reference"},
+	},
 	{
 		"an outside url loses to the next declaration",
 		`<style>.a{fill:red}</style><rect class="a" style="fill:url(http://evil.example/x.svg#p)"/>`,

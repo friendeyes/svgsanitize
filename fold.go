@@ -34,12 +34,16 @@ type styleIndex struct {
 }
 
 func (d *document) styleIndex(limits Options) (*styleIndex, error) {
+	if len(d.sheets) == 0 {
+		return nil, nil
+	}
 	index := &styleIndex{
 		byElement: map[string][]winner{},
 		byClass:   map[string][]winner{},
 		byID:      map[string][]winner{},
 	}
 	selectors := 0
+	hasRules := false
 	order := uint64(0)
 	perProperty := make([]winner, len(properties))
 	var declared []winner
@@ -82,9 +86,14 @@ func (d *document) styleIndex(limits Options) (*styleIndex, error) {
 				selector = strings.TrimSpace(selector)
 				if !index.add(selector, declared) {
 					d.drop(KindRule, selector, ReasonUnsupportedStyle, sheet.at)
+				} else if len(declared) > 0 {
+					hasRules = true
 				}
 			}
 		}
+	}
+	if !hasRules {
+		return nil, nil
 	}
 	return index, nil
 }
@@ -155,17 +164,19 @@ type folder struct {
 }
 
 func (d *document) fold(index *styleIndex, limit int) error {
-	f := &folder{document: d, index: index, best: make([]styled, len(properties)), limit: limit}
+	f := &folder{document: d, index: index, limit: limit}
 	return f.visit(d.root)
 }
 
 func (f *folder) visit(n *node) error {
 	f.clean(n)
-	f.cascade(n)
+	if f.index != nil || n.style != "" {
+		f.cascade(n)
+	}
 	if f.added > f.limit {
 		return tooLong(f.limit)
 	}
-	n.classes, n.style = nil, ""
+	n.classes, n.style = "", ""
 	for _, c := range n.children {
 		if c.element == nil {
 			continue
@@ -203,15 +214,24 @@ func (f *folder) clean(n *node) {
 }
 
 func (f *folder) cascade(n *node) {
-	clear(f.best)
-	f.consider(f.index.universal)
-	f.consider(f.index.byElement[n.styledAs])
-	slices.Sort(n.classes)
-	for _, class := range slices.Compact(n.classes) {
-		f.consider(f.index.byClass[class])
+	if f.best == nil {
+		f.best = make([]styled, len(properties))
+	} else {
+		clear(f.best)
 	}
-	if id, has := n.attr("id"); has {
-		f.consider(f.index.byID[id])
+	if index := f.index; index != nil {
+		f.consider(index.universal)
+		f.consider(index.byElement[n.styledAs])
+		if len(index.byClass) > 0 && n.classes != "" {
+			classes := strings.Fields(n.classes)
+			slices.Sort(classes)
+			for _, class := range slices.Compact(classes) {
+				f.consider(index.byClass[class])
+			}
+		}
+		if id, has := n.attr("id"); has {
+			f.consider(index.byID[id])
+		}
 	}
 	for order, declaration := range parseDeclarations(n.style) {
 		property, value, reason, ok := cleanDeclaration(declaration)
