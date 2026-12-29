@@ -23,6 +23,8 @@
   const EMPTY = "Paste an SVG or pick an example.";
   const TOO_LONG = "That is more than the 2 MiB this page takes.";
 
+  const encoder = new TextEncoder();
+
   const byId = (id) => document.getElementById(id);
   const build = document.querySelector('meta[name="build"]').content;
   const input = byId("input");
@@ -49,6 +51,13 @@
   let runningId = 0;
   let wanted = null;
   let previewURL = "";
+
+  function isTooLong(text) {
+    if (text.length > LONGEST_INPUT) {
+      return true;
+    }
+    return text.length * 3 > LONGEST_INPUT && encoder.encode(text).length > LONGEST_INPUT;
+  }
 
   function say(text, kind) {
     status.textContent = text;
@@ -156,7 +165,7 @@
   function request() {
     clearTimeout(pauseTimer);
     const text = input.value;
-    if (text.length > LONGEST_INPUT) {
+    if (isTooLong(text)) {
       wanted = null;
       showNothing();
       say(TOO_LONG, "error");
@@ -250,7 +259,7 @@
   }
 
   function refuseWhenTooLong(event, text) {
-    if (text.length > LONGEST_INPUT) {
+    if (isTooLong(text)) {
       event.preventDefault();
       inputNote.textContent = TOO_LONG;
     }

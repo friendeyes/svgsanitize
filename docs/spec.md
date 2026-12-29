@@ -93,6 +93,8 @@ Errors wrap these values with detail and are tested with `errors.Is`.
 
 A zero or negative limit takes its default. There is no way to switch a limit off.
 
+`MaxAttributeBytes` does not measure the two namespace declarations the library writes itself, `xmlns` for SVG and `xmlns:xlink`, so an output passes again under any limit that let it through once.
+
 ### Options
 
 | Option                   | Default | Accepts                                                                     |

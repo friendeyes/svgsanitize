@@ -224,7 +224,7 @@ func (p *parser) inspect(attrs []xml.Attr, isRaster bool) error {
 	clear(p.seen)
 	for _, a := range attrs {
 		measuredByImageLimit := isRaster && p.isLink(a.Name)
-		if len(a.Value) > p.limits.MaxAttributeBytes && !measuredByImageLimit {
+		if len(a.Value) > p.limits.MaxAttributeBytes && !measuredByImageLimit && !isWrittenDeclaration(a) {
 			return tooComplex("attribute longer than %d bytes", p.limits.MaxAttributeBytes)
 		}
 		if _, twice := p.seen[a.Name]; twice {
@@ -233,6 +233,16 @@ func (p *parser) inspect(attrs []xml.Attr, isRaster bool) error {
 		p.seen[a.Name] = struct{}{}
 	}
 	return nil
+}
+
+func isWrittenDeclaration(a xml.Attr) bool {
+	switch a.Name {
+	case xml.Name{Local: "xmlns"}:
+		return a.Value == svgNamespace
+	case xml.Name{Space: "xmlns", Local: "xlink"}:
+		return a.Value == xlinkNamespace
+	}
+	return false
 }
 
 func (p *parser) openStyle(attrs []xml.Attr, at position) {

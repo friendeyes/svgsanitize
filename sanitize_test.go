@@ -82,6 +82,31 @@ func TestCallerSetsItsOwnLimits(t *testing.T) {
 	}
 }
 
+func TestSanitizingTwiceUnderASmallAttributeLimitChangesNothing(t *testing.T) {
+	documents := append(samples(), laxSamples()...)
+	documents = append(documents, `<svg><use href="#a"/></svg>`, given(`<rect width="1"/>`))
+	for limit := 1; limit <= 40; limit++ {
+		sanitizer := New(Options{MaxAttributeBytes: limit, AcceptMissingNamespace: true})
+		for _, document := range documents {
+			once, _, err := sanitizer.Sanitize([]byte(document))
+			if err != nil {
+				continue
+			}
+			twice, report, err := sanitizer.Sanitize(once)
+			if err != nil || string(twice) != string(once) || !report.Clean() {
+				t.Fatalf("limit %d: second pass gave %v, %v\nfirst  %s\nsecond %s", limit, err, removed(report), once, twice)
+			}
+		}
+	}
+}
+
+func TestAnUnknownNamespaceDeclarationIsStillMeasured(t *testing.T) {
+	document := closed(plainRoot+` xmlns:x="`+strings.Repeat("a", 41)+`"`, "")
+	if _, _, err := New(Options{MaxAttributeBytes: 40}).Sanitize([]byte(document)); !errors.Is(err, ErrTooComplex) {
+		t.Errorf("got %v, want ErrTooComplex", err)
+	}
+}
+
 func TestSanitizingTwiceChangesNothing(t *testing.T) {
 	for _, sample := range samples() {
 		once, _ := sanitize(t, sample)
