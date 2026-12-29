@@ -67,3 +67,32 @@ func TestTheSwitchesReachTheLibrary(t *testing.T) {
 		t.Fatal("an image was left out with the switch on")
 	}
 }
+
+func TestSaysWhichRefusalsAnOptionCanChange(t *testing.T) {
+	document := func(body string) string {
+		return `<svg xmlns="http://www.w3.org/2000/svg">` + body + `</svg>`
+	}
+	cases := []struct {
+		name       string
+		input      string
+		adjustable bool
+	}{
+		{"longer than the input limit", document(strings.Repeat(" ", 1<<20)), true},
+		{"more elements than the limit", document(strings.Repeat("<g/>", 10_000)), true},
+		{"an element that refers to itself", document(`<g id="a"><use href="#a"/></g>`), false},
+		{"not SVG", `<html/>`, false},
+		{"entities", `<!DOCTYPE svg [<!ENTITY a "b">]>` + document(""), false},
+		{"not well-formed", `<svg`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			result := Run([]byte(c.input), Options{})
+			if result.Refused == "" {
+				t.Fatal("the document was not refused")
+			}
+			if result.Adjustable != c.adjustable {
+				t.Errorf("adjustable = %v for %q", result.Adjustable, result.Refused)
+			}
+		})
+	}
+}
