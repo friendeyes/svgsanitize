@@ -274,6 +274,33 @@ test("a paste over 2 MiB is refused before it reaches the box", async ({ page, b
   expect(await page.locator("#input").inputValue()).toBe("");
 });
 
+test("a paste under 2 MiB of characters and over 2 MiB of bytes is refused", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit does not let a script build a paste event with data");
+  await open(page);
+
+  const accepted = await page.locator("#input").evaluate((input) =>
+    [1024 * 1024, 1024 * 1024 + 1].map((length) => {
+      const text = "é".repeat(length);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      const paste = { clipboardData, dataType: "text/plain", data: text, cancelable: true, bubbles: true };
+      return input.dispatchEvent(new ClipboardEvent("paste", paste));
+    }),
+  );
+
+  expect(accepted).toEqual([true, false]);
+  await expect(page.locator("#input-note")).toHaveText("That is more than the 2 MiB this page takes.");
+});
+
+test("an input over 2 MiB of bytes is not run, whatever its length in characters", async ({ page }) => {
+  await open(page);
+
+  await page.locator("#input").fill("<svg>" + "猫".repeat(700_000));
+
+  await expect(page.locator("#status")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#result")).toBeHidden();
+});
+
 test("a megabyte in one word is sanitized and shown", async ({ page }) => {
   await open(page);
   const word = "a".repeat(1_000_000);

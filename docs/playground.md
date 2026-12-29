@@ -16,7 +16,7 @@ A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visito
 
 - PE1. Empty input: the empty state, nothing runs.
 - PE2. Typing: the page waits 300 ms after the last change. Only the result of the latest input is shown; one run is in the worker at a time.
-- PE3. A paste or a drop over 2 MiB is refused before it reaches the box, and the box itself holds at most 2 MiB. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
+- PE3. A paste or a drop over 2 MiB is refused before it reaches the box, and the box itself holds at most 2 097 152 characters. The page counts bytes of UTF-8, as the library does, so text outside ASCII reaches the limit with fewer characters, and an input over it is not run. The library's own limit, 1 MiB, is what a visitor sees for anything between the two.
 - PE4. A report of 1 000 rows scrolls inside its own region, and so does a long output.
 - PE7. Long lines stay on one line, in the input box and in the output, and scroll sideways. Wrapping 2 MiB of one word stalled WebKit for seconds: the tests on it took about 7 seconds there, and under 2 without wrapping.
 - PE8. On a phone the report table keeps its words whole and scrolls sideways in its region.
