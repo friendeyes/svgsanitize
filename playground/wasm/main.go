@@ -32,10 +32,11 @@ func run(_ js.Value, arguments []js.Value) any {
 		}
 	}
 	return map[string]any{
-		"output":   result.Output,
-		"refused":  result.Refused,
-		"removals": removals,
-		"omitted":  result.Omitted,
+		"output":     result.Output,
+		"refused":    result.Refused,
+		"adjustable": result.Adjustable,
+		"removals":   removals,
+		"omitted":    result.Omitted,
 	}
 }
 

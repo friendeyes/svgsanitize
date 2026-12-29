@@ -5,6 +5,10 @@ import { expect, test } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 
 const EMPTY = "Paste an SVG or pick an example.";
+const TOO_LONG = "This page takes up to 2 MiB.";
+const LIMITS = "https://github.com/friendeyes/svgsanitize#limits";
+const CHANGE_INPUT_LIMIT = "The library has no fixed limit: set MaxInputBytes to what you need. See the limits";
+const CHANGE_DEFAULT_LIMIT = "Refused by a default limit. You can change it in Options. See the limits";
 
 const hostile = [
   { label: "Script and onload", options: [] },
@@ -270,8 +274,14 @@ test("a paste over 2 MiB is refused before it reaches the box", async ({ page, b
   });
 
   expect(accepted).toBe(false);
-  await expect(page.locator("#input-note")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#input-note")).toHaveText(TOO_LONG);
+  await expect(page.locator("#input-limit")).toHaveText(CHANGE_INPUT_LIMIT);
+  await expect(page.locator("#input-limit")).toBeVisible();
+  await expect(page.locator("#input-limit").getByRole("link")).toHaveAttribute("href", LIMITS);
   expect(await page.locator("#input").inputValue()).toBe("");
+
+  await page.locator("#input").fill("<svg/>");
+  await expect(page.locator("#input-limit")).toBeHidden();
 });
 
 test("a paste under 2 MiB of characters and over 2 MiB of bytes is refused", async ({ page, browserName }) => {
@@ -289,7 +299,7 @@ test("a paste under 2 MiB of characters and over 2 MiB of bytes is refused", asy
   );
 
   expect(accepted).toEqual([true, false]);
-  await expect(page.locator("#input-note")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#input-note")).toHaveText(TOO_LONG);
 });
 
 test("an input over 2 MiB of bytes is not run, whatever its length in characters", async ({ page }) => {
@@ -297,8 +307,72 @@ test("an input over 2 MiB of bytes is not run, whatever its length in characters
 
   await page.locator("#input").fill("<svg>" + "猫".repeat(700_000));
 
-  await expect(page.locator("#status")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#status")).toHaveText(TOO_LONG);
   await expect(page.locator("#result")).toBeHidden();
+});
+
+test("a refusal by a default limit says that the limit can be changed", async ({ page }) => {
+  const seen = await open(page);
+  const note = page.locator("#default-limit");
+  await expect(note).toBeHidden();
+
+  await pick(page, "Reference bomb");
+  await expect(page.locator("#status")).toHaveText(/^Refused: svgsanitize: document is over a limit/);
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(CHANGE_DEFAULT_LIMIT);
+  await expect(note.getByRole("link")).toHaveAttribute("href", LIMITS);
+
+  await pick(page, "Entity bomb");
+  await expect(page.locator("#status")).toHaveText(/declares entities$/);
+  await expect(note).toBeHidden();
+
+  await pick(page, "Reference bomb");
+  await expect(note).toBeVisible();
+  await pick(page, "Script and onload");
+  await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
+  await expect(note).toBeHidden();
+  await nothingRan(page, seen);
+});
+
+test("a reference cycle is not said to depend on a setting", async ({ page }) => {
+  await open(page);
+
+  await page.locator("#input").fill('<svg xmlns="http://www.w3.org/2000/svg"><g id="a"><use href="#a"/></g></svg>');
+
+  await expect(page.locator("#status")).toHaveText(/an element refers to itself$/);
+  await expect(page.locator("#default-limit")).toBeHidden();
+});
+
+test("an input over the page's limit says that the library takes more", async ({ page }) => {
+  await open(page);
+  const note = page.locator("#page-limit");
+
+  await page.locator("#input").evaluate((input) => {
+    input.value = "a".repeat(2 * 1024 * 1024 + 1);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#status")).toHaveText(TOO_LONG);
+  await expect(note).toHaveText(CHANGE_INPUT_LIMIT);
+  await expect(note).toBeVisible();
+  await expect(note.getByRole("link")).toHaveAttribute("href", LIMITS);
+  await expect(page.locator("#default-limit")).toBeHidden();
+
+  await page.locator("#input").fill("");
+  await expect(page.locator("#status")).toHaveText(EMPTY);
+  await expect(note).toBeHidden();
+});
+
+test("the limit note fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await open(page);
+
+  await pick(page, "Reference bomb");
+  await expect(page.locator("#default-limit")).toBeVisible();
+
+  const spill = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  expect(await page.evaluate(spill)).toBeLessThanOrEqual(0);
+  await page.locator("#status").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("limit-note-375.png") });
 });
 
 test("a megabyte in one word is sanitized and shown", async ({ page }) => {
@@ -335,7 +409,7 @@ test("an input over 2 MiB put in the box by a script is not run", async ({ page 
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
-  await expect(page.locator("#status")).toHaveText("That is more than the 2 MiB this page takes.");
+  await expect(page.locator("#status")).toHaveText(TOO_LONG);
   await expect(page.locator("#result")).toBeHidden();
 });
 
@@ -428,8 +502,8 @@ for (const scheme of ["light", "dark"]) {
     await expect(page.locator("#status")).toHaveText(/^Sanitized\./);
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
 
-    await pick(page, "Entity bomb");
-    await expect(page.locator("#status")).toHaveText(/^Refused/);
+    await pick(page, "Reference bomb");
+    await expect(page.locator("#default-limit")).toBeVisible();
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
   });
 }

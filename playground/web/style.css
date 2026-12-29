@@ -417,6 +417,10 @@ code {
   font-weight: 600;
 }
 
+.limit {
+  color: var(--soft);
+}
+
 .preview {
   display: flex;
   align-items: center;

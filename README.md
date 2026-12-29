@@ -298,6 +298,17 @@ The lists are under [What it keeps](#what-it-keeps). The full rules are in [`doc
 
 ## Limits
 
+These are defaults, and every one of them can be changed. A large file often needs more than one:
+
+```go
+sanitizer := svgsanitize.New(svgsanitize.Options{
+	MaxInputBytes: 10 << 20,
+	MaxElements:   100_000,
+})
+```
+
+A higher limit lets one file take more time and memory, so raise it only as far as the files you accept need. No limit can be switched off, and a reference cycle is refused whatever the limits are.
+
 | Option                | Default | Refuses                                                            |
 | --------------------- | ------- | ------------------------------------------------------------------ |
 | `MaxInputBytes`       | 1 MiB   | a longer input, and a document that would be longer once rewritten |

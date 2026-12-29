@@ -5,7 +5,12 @@
 // playground page shows.
 package bridge
 
-import "github.com/friendeyes/svgsanitize"
+import (
+	"errors"
+	"strings"
+
+	"github.com/friendeyes/svgsanitize"
+)
 
 // Removal is one row of the report table.
 type Removal struct {
@@ -17,12 +22,14 @@ type Removal struct {
 }
 
 // Result is what the page shows for one input: an output with what was left
-// out, or the error the document was refused with.
+// out, or the error the document was refused with. Adjustable says that another
+// value in the library's Options could accept the refused document.
 type Result struct {
-	Output   string
-	Refused  string
-	Removals []Removal
-	Omitted  int
+	Output     string
+	Refused    string
+	Adjustable bool
+	Removals   []Removal
+	Omitted    int
 }
 
 // Options are the two switches of the page.
@@ -39,7 +46,7 @@ func Run(input []byte, options Options) Result {
 	})
 	output, report, err := sanitizer.Sanitize(input)
 	if err != nil {
-		return Result{Refused: err.Error()}
+		return Result{Refused: err.Error(), Adjustable: isAdjustable(err)}
 	}
 	removals := make([]Removal, len(report.Removals))
 	for i, r := range report.Removals {
@@ -52,4 +59,12 @@ func Run(input []byte, options Options) Result {
 		}
 	}
 	return Result{Output: string(output), Removals: removals, Omitted: report.Omitted}
+}
+
+// The library gives a cycle the same error as a limit, and no option accepts it.
+func isAdjustable(err error) bool {
+	if errors.Is(err, svgsanitize.ErrTooLarge) {
+		return true
+	}
+	return errors.Is(err, svgsanitize.ErrTooComplex) && !strings.HasSuffix(err.Error(), "an element refers to itself")
 }

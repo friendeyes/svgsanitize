@@ -21,7 +21,7 @@
   ];
 
   const EMPTY = "Paste an SVG or pick an example.";
-  const TOO_LONG = "That is more than the 2 MiB this page takes.";
+  const TOO_LONG = "This page takes up to 2 MiB.";
 
   const encoder = new TextEncoder();
 
@@ -29,9 +29,12 @@
   const build = document.querySelector('meta[name="build"]').content;
   const input = byId("input");
   const inputNote = byId("input-note");
+  const inputLimit = byId("input-limit");
   const allowRasterImages = byId("allow-raster-images");
   const acceptMissingNamespace = byId("accept-missing-namespace");
   const status = byId("status");
+  const pageLimit = byId("page-limit");
+  const defaultLimit = byId("default-limit");
   const retry = byId("retry");
   const result = byId("result");
   const preview = byId("preview");
@@ -59,9 +62,16 @@
     return text.length * 3 > LONGEST_INPUT && encoder.encode(text).length > LONGEST_INPUT;
   }
 
-  function say(text, kind) {
+  function say(text, kind, limit) {
     status.textContent = text;
     status.dataset.kind = kind;
+    pageLimit.hidden = limit !== pageLimit;
+    defaultLimit.hidden = limit !== defaultLimit;
+  }
+
+  function noteOnInput(text) {
+    inputNote.textContent = text;
+    inputLimit.hidden = text !== TOO_LONG;
   }
 
   function startWorker(quietly) {
@@ -168,7 +178,7 @@
     if (isTooLong(text)) {
       wanted = null;
       showNothing();
-      say(TOO_LONG, "error");
+      say(TOO_LONG, "error", pageLimit);
       return;
     }
     if (text.trim() === "") {
@@ -240,7 +250,7 @@
   function show(sanitized) {
     if (sanitized.refused) {
       showNothing();
-      say("Refused: " + sanitized.refused, "error");
+      say("Refused: " + sanitized.refused, "error", sanitized.adjustable ? defaultLimit : null);
       return;
     }
     const text = leftOut(sanitized.removals.length, sanitized.omitted);
@@ -261,7 +271,7 @@
   function refuseWhenTooLong(event, text) {
     if (isTooLong(text)) {
       event.preventDefault();
-      inputNote.textContent = TOO_LONG;
+      noteOnInput(TOO_LONG);
     }
   }
 
@@ -272,10 +282,10 @@
         throw new Error(String(response.status));
       }
       input.value = await response.text();
-      inputNote.textContent = "";
+      noteOnInput("");
       request();
     } catch (error) {
-      inputNote.textContent = "The example could not be loaded.";
+      noteOnInput("The example could not be loaded.");
     }
   }
 
@@ -290,7 +300,7 @@
   }
 
   input.addEventListener("input", () => {
-    inputNote.textContent = "";
+    noteOnInput("");
     clearTimeout(pauseTimer);
     pauseTimer = setTimeout(request, PAUSE_MS);
   });

@@ -76,6 +76,12 @@
           maxlength="2097152"
         ></textarea>
         <p id="input-note" class="note" role="status"></p>
+        <div role="status">
+          <p id="input-limit" class="limit" hidden>
+            The library has no fixed limit: set <code>MaxInputBytes</code> to what you need.
+            <a href="https://github.com/friendeyes/svgsanitize#limits" target="_blank" rel="noopener">See the limits</a>
+          </p>
+        </div>
 
         <fieldset>
           <legend>Options</legend>
@@ -90,6 +96,16 @@
         <h2 id="result-title">Result</h2>
 
         <p id="status" class="status" role="status" aria-live="polite">Loading the sanitizer.</p>
+        <div role="status">
+          <p id="page-limit" class="limit" hidden>
+            The library has no fixed limit: set <code>MaxInputBytes</code> to what you need.
+            <a href="https://github.com/friendeyes/svgsanitize#limits" target="_blank" rel="noopener">See the limits</a>
+          </p>
+          <p id="default-limit" class="limit" hidden>
+            Refused by a default limit. You can change it in <code>Options</code>.
+            <a href="https://github.com/friendeyes/svgsanitize#limits" target="_blank" rel="noopener">See the limits</a>
+          </p>
+        </div>
         <button type="button" id="retry" hidden>Try again</button>
 
         <div id="result" hidden>

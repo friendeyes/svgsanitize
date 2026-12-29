@@ -10,6 +10,7 @@ A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visito
 - P2. Pick an example: eight hostile ones and a clean one.
 - P3. Turn `AllowRasterImages` and `AcceptMissingNamespace` on and off. Both are off at the start. The result follows.
 - P4. A refused document shows its error, with no output and no preview.
+- P6. A document over a limit: the page keeps the library's reason and adds that the limit is a default, which `Options` can change. An input over the page's own 2 MiB: the page says that the library takes more through `MaxInputBytes`. Both link to "Limits" in the readme. A reference cycle has the same error as a limit and no option accepts it, so nothing is added there.
 - P5. The page shows the version of the library it was built from: the release tag alone, such as `v1.1.1`, when no file of the library differs from that tag. When `main` carries library changes that no tag holds yet, it shows the long form, such as `v1.1.1-3-g1a2b3c4`, so it never claims a release it is not.
 
 ## Edge cases
@@ -34,6 +35,7 @@ A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visito
 ## Security
 
 - The input is shown only as the value of a `textarea`. It is never rendered and never put into the page as markup.
+- What the page says about limits, and its links, are fixed text in `index.html`, shown or hidden. Nothing from the input goes into them.
 - The preview is an `img` whose source is a blob URL of the library's output. Nothing is drawn inline.
 - Every name and message that comes from the input is written with `textContent`.
 - The policy is in a `meta` tag: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`. `img-src 'self'` is there for the favicon and `font-src 'self'` for the typeface, both files of the page itself.
@@ -91,6 +93,7 @@ In Chromium, Firefox and WebKit:
 - the report table, row by row (P1); a refused document (P4); both options (P3); the clean example;
 - typing and emptying the box (PE1, PE2); the paste limit, the box's own limit and the library's refusal under it (PE3). The paste test builds its own paste event, which WebKit does not allow, so it runs in Chromium and Firefox;
 - a worker that does not answer is stopped after 5 seconds and the page recovers (PF2); a WebAssembly that does not load, and "Try again" (PF1);
+- what is added to a refusal by a limit, and to an input over 2 MiB, and that nothing is added to a cycle or to any other refusal (P6);
 - the policy stops an inline script and an outside image;
 - an example opened on its own is served as text;
 - WCAG 2.2 AA with axe, empty, with a result and with an error, in light and in dark;
