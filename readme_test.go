@@ -121,6 +121,19 @@ func TestTheReadmeListsEveryElementThatKeepsALink(t *testing.T) {
 	t.Error("the readme does not list href")
 }
 
+func TestACleanReportDoesNotMeanTheInputWasUnchanged(t *testing.T) {
+	for _, body := range []string{
+		`<style>*{fill:red}</style><path/>`,
+		`<!-- note --><path/>`,
+	} {
+		input := given(body)
+		output, report := sanitize(t, input)
+		if !report.Clean() || strings.Contains(output, "style") || strings.Contains(output, "note") {
+			t.Errorf("%s gave %s with report %v", input, output, removed(report))
+		}
+	}
+}
+
 func TestTheReadmeExamplesGiveWhatTheySay(t *testing.T) {
 	for _, row := range readmeTable(t, "In the upload") {
 		input, want := namesIn(row[0]), namesIn(row[1])

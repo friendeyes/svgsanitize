@@ -31,7 +31,7 @@ func (s *Sanitizer) Check(input []byte) (Report, error)
 ```
 
 - `Sanitize` returns the rewritten document and what was left out.
-- `Check` does the same work and returns only the report and the same error, for a caller that prefers to refuse a file rather than change it.
+- `Check` does the same work and returns only the report and the same error, for a caller that needs only the answer. A clean report is not a promise about the input: what is stored is always the output of `Sanitize`.
 - The package functions use the default limits and no option. `New` takes other limits and the options.
 - On an error there is no output and the report is empty.
 - A `Sanitizer` holds only its limits and is safe for concurrent use.

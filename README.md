@@ -192,14 +192,19 @@ store(output)
 
 Store `output`, never `upload`.
 
-To refuse a file instead of changing it, use `Check`. It returns the same report and the same error, and no document:
+To refuse a file that would lose something, look at the report before storing the output:
 
 ```go
-report, err := svgsanitize.Check(upload)
+output, report, err := svgsanitize.Sanitize(upload)
 if err != nil || !report.Clean() {
-	return errors.New("this file cannot be used as it is")
+	return errors.New("this file holds something that would be left out")
 }
+store(output)
 ```
+
+> **A clean report is not a safe upload.** `Clean` says that nothing was reported as left out. It does not say that the upload was unchanged, or that it can be stored as it came. Comments, and CSS that was folded into attributes, go without a report, so a clean upload can still hold a `style` element. Store `output` here too.
+
+`Check` gives the same report and the same error without the document, for when the answer is all you need, such as telling the uploader what would go before saving anything.
 
 Other limits:
 
