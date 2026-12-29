@@ -151,6 +151,28 @@ test("search engines and agents are told what the page is", async ({ page, reque
   expect(await forAgents.text()).toMatch(/^# svgsanitize\n\n> /);
 });
 
+test("the icon has a format search engines read, at addresses that no build changes", async ({ page, request }) => {
+  await open(page);
+
+  const icons = await page
+    .locator('link[rel="icon"]')
+    .evaluateAll((links) => links.map((link) => [link.getAttribute("href"), link.type]));
+  expect(icons).toEqual([
+    ["/favicon.ico", "image/x-icon"],
+    ["/favicon-96.png", "image/png"],
+    ["/favicon.svg", "image/svg+xml"],
+  ]);
+  for (const [address] of icons) {
+    expect((await request.get(address)).status(), address).toBe(200);
+  }
+
+  const png = await (await request.get("/favicon-96.png")).body();
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([96, 96]);
+  const ico = await (await request.get("/favicon.ico")).body();
+  expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 3]);
+});
+
 test("the typeface is drawn from the page's own files", async ({ page }) => {
   const seen = await open(page);
 
