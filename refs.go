@@ -98,7 +98,7 @@ func (n *node) inherit(from *inherited, contextual bool) {
 		if !set {
 			continue
 		}
-		if i <= inheritedStroke && strings.Contains(value, "context-") {
+		if i <= inheritedStroke && strings.Contains(strings.ToLower(value), "context-") {
 			contextual = true
 		}
 		ids := localTargets(value)

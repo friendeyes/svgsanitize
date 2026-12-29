@@ -250,8 +250,10 @@ func (f *folder) cascade(n *node) {
 			continue
 		}
 		name := properties[property].name
-		if _, present := n.attr(name); !present {
-			f.added += len(` =""`) + len(name) + len(best.value)
+		replaced, present := n.attr(name)
+		f.added += len(best.value) - len(replaced)
+		if !present {
+			f.added += len(` =""`) + len(name)
 		}
 		n.set(name, best.value)
 	}

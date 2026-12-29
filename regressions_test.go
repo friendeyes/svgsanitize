@@ -6,6 +6,7 @@ package svgsanitize
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -82,6 +83,9 @@ func TestCountsWhatInheritanceAndMarkersDraw(t *testing.T) {
 		{"a marker and a symbol that set their own paint", contextPaint("#000", "#000"), false},
 		{"a marker that paints with the fill of its path", contextPaint("context-fill", "#000"), true},
 		{"a symbol that paints with the fill of its use", contextPaint("#000", "context-fill"), true},
+		{"a marker that paints with the fill of its path, in upper case", contextPaint("CONTEXT-FILL", "#000"), true},
+		{"a symbol that paints with the fill of its use, in mixed case", contextPaint("#000", "Context-Fill"), true},
+		{"a marker that paints with the stroke of its path, in upper case", contextPaint("CONTEXT-STROKE", "#000"), true},
 		{"a named colour over an inherited pattern counts both", bare(`<pattern id="p" width="1" height="1">` + strings.Repeat(`<rect width="1" height="1" fill="#f00"/>`, 10) + `</pattern><g fill="url(#p)">` + strings.Repeat(`<rect width="1" height="1" fill="red"/>`, 9_000) + `</g>`), true},
 		{"a hex colour over an inherited pattern replaces it", bare(`<pattern id="p" width="1" height="1">` + strings.Repeat(`<rect width="1" height="1" fill="#f00"/>`, 10) + `</pattern><g fill="url(#p)">` + strings.Repeat(`<rect width="1" height="1" fill="#f00"/>`, 9_000) + `</g>`), false},
 		{"a gradient inherited by 2 000 shapes", bare(`<linearGradient id="g"><stop offset="0"/><stop offset="1"/></linearGradient><g fill="url(#g)">` + strings.Repeat(`<rect width="1" height="1"/>`, 2_000) + `</g>`), false},
@@ -135,6 +139,35 @@ func TestAStyleRuleDoesNotMultiplyTheWork(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed > raceDetectorSlowdown*time.Second {
 		t.Errorf("%d bytes of one style rule took %v", len(document), elapsed)
+	}
+}
+
+func TestAStyleRuleOverExistingAttributesDoesNotMultiplyTheMemory(t *testing.T) {
+	for _, attribute := range []string{"fill", "stroke", "marker-mid"} {
+		t.Run(attribute, func(t *testing.T) {
+			rule := `<style>g{` + attribute + `:` + strings.Repeat("url(#a)", 35_000) + `}</style>`
+			document := []byte(bare(rule + strings.Repeat(`<g `+attribute+`=""/>`, 200)))
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			_, _, err := Sanitize(document)
+			runtime.ReadMemStats(&after)
+			if !errors.Is(err, ErrTooComplex) {
+				t.Errorf("got %v, want ErrTooComplex", err)
+			}
+			if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 32<<20 {
+				t.Errorf("%d bytes of input allocated %d bytes", len(document), allocated)
+			}
+		})
+	}
+}
+
+func TestAReplacedAttributeCountsOnlyWhatItAdds(t *testing.T) {
+	long := strings.Repeat("a", 400)
+	document := bare(`<style>.long{font-family:` + long + `}.short{font-family:b}</style>` +
+		strings.Repeat(`<g class="short" font-family="`+long+`"/>`, 3) +
+		strings.Repeat(`<g class="long" font-family="b"/>`, 4))
+	if _, _, err := New(Options{MaxInputBytes: len(document)}).Sanitize([]byte(document)); err != nil {
+		t.Errorf("a document that does not outgrow its input was refused: %v", err)
 	}
 }
 

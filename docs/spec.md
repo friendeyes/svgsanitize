@@ -177,6 +177,7 @@ CSS never reaches the output. What it says is folded into presentation attribute
 - The winner for each property on each element follows the cascade: an important declaration in a `style` attribute, then an important one in a rule, then a `style` attribute, then rules by specificity (id, class, element, `*`) and by order, then the presentation attribute already on the element.
 - A declaration that was left out does not take part. The next one in line wins.
 - A rule for `a` lands on what the link is written as. A rule for `g` or `tspan` does not land on a link.
+- What folding adds is counted as it goes, a longer value in place of a shorter one included. A document that would pass `MaxInputBytes` is refused before its references are read.
 - A folded value replaces the attribute where it stood. New attributes are added after the existing ones, in alphabetical order.
 
 Because no CSS is ever written, how this reader splits a stylesheet can cost fidelity but not safety: a value only reaches the output as an attribute that passed its check.
@@ -190,7 +191,7 @@ Because no CSS is ever written, how this reader splits a stylesheet can cost fid
 - `fill`, `stroke` and the three marker properties are inherited, so they are followed where they are drawn, not where they are written. Every element that can be painted (`svg`, `g`, `symbol`, `use`, `switch`, the shapes and the text elements) draws the paint servers it inherits, once each. A `path`, `line`, `polyline` or `polygon` draws its start and end markers once and its middle marker once per vertex, counted from above: every number and every command letter of `d` or `points` is taken as a vertex.
 - What a `use` draws inherits from the `use`. So the `use` is charged the paint servers and markers it inherits once more for every element behind it that takes them.
 - A value replaces what is inherited only when it is exactly `none`, `currentColor`, a hex colour of 3 or 6 digits, or one `url(#id)`. Any other value may be invalid to a renderer, which then falls back to the inherited one, so both are counted.
-- `context-fill` and `context-stroke` take the paint of the element that draws a marker or a `use`. When what is drawn holds one of them, each of its elements is counted twice more for every paint server of that element.
+- `context-fill` and `context-stroke`, in any case, take the paint of the element that draws a marker or a `use`. When what is drawn holds one of them, each of its elements is counted twice more for every paint server of that element.
 - These counts are upper bounds. A drawing close to the limit can be refused although a renderer would draw less.
 - A chain of references longer than `MaxReferenceDepth` is refused.
 
