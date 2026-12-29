@@ -30,7 +30,7 @@ A page on GitHub Pages, at `https://svgsanitize.friendeyes.com/`, where a visito
 - PF2. A run takes over 5 seconds: the worker is stopped and a new one started, and the page says so. The library's limits should make this unreachable; it is the second line.
 - PF3. The worker fails on an input: the same as PF2.
 - PF4. The browser cannot draw the output: the page says so. That would be a finding about the library.
-- PF5. An old page with a new WebAssembly, or the reverse: every file is asked for with the build in its address.
+- PF5. An old page with a new WebAssembly, or the reverse: every file is asked for with the build in its address, the icons aside.
 
 ## Security
 
@@ -68,11 +68,13 @@ The heading is "Playground". The tab title, the description and the reference ba
 
 Alan Sans is served from the page's own files, `playground/web/fonts`, with its licence beside it (SIL Open Font License 1.1).
 
-The friendeyes mark stands beside the name and is the page's icon, on the owner's word of 2026-12-27. `playground/web/friend.svg` and `playground/web/favicon.svg` are friendeyes' mark: the Apache-2.0 licence of this repository grants no right to it.
+The friendeyes mark stands beside the name and is the page's icon, on the owner's word of 2026-12-27. `playground/web/friend.svg` and the `playground/web/favicon` files are friendeyes' mark: the Apache-2.0 licence of this repository grants no right to it.
 
 ## Found by search engines and agents
 
 The page carries a description, a canonical address, Open Graph fields and a JSON-LD graph: friendeyes, the playground and the library's source. Beside it are `robots.txt`, `sitemap.xml` and `llms.txt`.
+
+The icon is served as ICO, PNG and SVG, all drawn from `favicon.svg`. Google Search does not list SVG among the formats it reads, and asks for an address that does not change, so the icons carry no build in theirs.
 
 The page's address is `https://svgsanitize.friendeyes.com/`, the owner's choice of 2026-12-27: a host of its own, so `robots.txt` and `llms.txt` sit at its root, where a crawler looks for them. The custom domain is a setting of GitHub Pages and a DNS record, both the owner's; the address GitHub gives the page, `friendeyes.github.io/svgsanitize/`, then leads to it. There is no share image yet.
 
